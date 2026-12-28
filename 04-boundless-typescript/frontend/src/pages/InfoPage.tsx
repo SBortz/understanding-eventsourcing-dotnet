@@ -73,6 +73,8 @@ export default function InfoPage() {
             also has three implementations of it with .NET.
           </p>
         </section>
+
+        <p style={{ fontSize: '0.8rem', opacity: 0.65 }}>A hobby project.</p>
       </div>
     </div>
   );
