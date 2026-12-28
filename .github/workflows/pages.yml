@@ -1,0 +1,42 @@
+name: Shop on GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths: ['04-boundless-typescript/**', '.github/workflows/pages.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    defaults:
+      run:
+        working-directory: 04-boundless-typescript
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      # The pages use the code of the shop itself
+      - run: npm ci
+      - run: npm ci --prefix frontend
+      - run: npm run build --prefix frontend
+        env:
+          VITE_LOCAL: '1'
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: 04-boundless-typescript/frontend/dist
+      - id: deployment
+        uses: actions/deploy-pages@v5

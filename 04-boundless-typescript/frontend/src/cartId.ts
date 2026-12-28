@@ -1,4 +1,6 @@
 const CART_ID_KEY = 'shopping-cart-id';
+/** Where local-shop.ts keeps the events */
+export const EVENTS_KEY = 'shopping-cart-events';
 
 export function generateItemId(): string {
   return generateId();
@@ -30,4 +32,11 @@ export function resetCartId(): string {
   const cartId = generateId();
   localStorage.setItem(CART_ID_KEY, cartId);
   return cartId;
+}
+
+/** Forgets everything that is kept in this browser */
+export function startOver() {
+  localStorage.removeItem(CART_ID_KEY);
+  localStorage.removeItem(EVENTS_KEY);
+  location.reload();
 }

@@ -1,28 +1,36 @@
-import { Routes, Route } from 'react-router-dom'
-import Navbar from './components/Navbar'
-import CatalogPage from './pages/CatalogPage'
-import CartPage from './pages/CartPage'
-import AdminPage from './pages/AdminPage'
-import InfoPage from './pages/InfoPage'
-import EventsPage from './pages/EventsPage'
-import StateViewsPage from './pages/StateViewsPage'
-import './App.css'
+import { NavLink, Navigate, Route, Routes } from 'react-router-dom'
+import EventLog from './components/EventLog'
+import OfficePage from './components/OfficePage'
+import ShopPage from './components/ShopPage'
+import { getCartId, startOver } from './cartId'
+import { useShop } from './useShop'
 
-function App() {
+const CODE = 'https://github.com/SBortz/understanding-eventsourcing-dotnet/tree/main/04-boundless-typescript'
+
+export default function App() {
+  const { seen, problem, run } = useShop()
   return (
     <>
-      <Navbar />
-      <Routes>
-        <Route path="/" element={<InfoPage />} />
-        <Route path="/catalog" element={<CatalogPage />} />
-        <Route path="/cart" element={<CartPage />} />
-        <Route path="/cart/:cartId" element={<CartPage />} />
-        <Route path="/admin" element={<AdminPage />} />
-        <Route path="/events" element={<EventsPage />} />
-        <Route path="/state" element={<StateViewsPage />} />
-      </Routes>
+      <header>
+        <h1>The Shop</h1>
+        <nav><NavLink to="/" end>Shop</NavLink><NavLink to="/office">Office</NavLink></nav>
+        <div><a href="https://boundlessdb.dev/shop">About it</a><a href={CODE}>Code</a></div>
+      </header>
+      {problem && <p className="problem" role="alert">{problem}</p>}
+      {seen ? (
+        <main>
+          <Routes>
+            <Route path="/" element={<ShopPage seen={seen} run={run} />} />
+            <Route path="/office" element={<OfficePage seen={seen} run={run} />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+          <EventLog log={seen.log} cartId={getCartId()} />
+        </main>
+      ) : !problem && <p className="problem quiet">The shop opens …</p>}
+      <footer>
+        {seen?.isLocal && <p>This shop runs in your browser. There is no server, and nobody else sees your orders. <button className="link" onClick={startOver}>Start over</button></p>}
+        <p>The example of the book “Understanding Eventsourcing” by Martin Dilger, made with <a href="https://boundlessdb.dev">BoundlessDB</a> and <a href="https://giraflow.dev">Giraflow</a>. A hobby project.</p>
+      </footer>
     </>
   )
 }
-
-export default App

@@ -2,7 +2,7 @@
 
 A customer fills a cart and orders it. Meanwhile the warehouse and pricing change things, and the shop reacts. The same example as in the other folders, in TypeScript, from the model to a running application.
 
-**[Two customers, one webcam](https://boundlessdb.dev/shop)** shows it at work · [The model](shopping.giraflow.json), made with [Giraflow](https://giraflow.dev) · Built with [BoundlessDB](https://boundlessdb.dev)
+**[Open the shop](https://sbortz.github.io/understanding-eventsourcing-dotnet/)**, it runs in your browser · **[Two customers, one webcam](https://boundlessdb.dev/shop)** shows how it decides · [The model](shopping.giraflow.json), made with [Giraflow](https://giraflow.dev) · Built with [BoundlessDB](https://boundlessdb.dev)
 
 ## Run It
 
@@ -57,7 +57,7 @@ Only the file that starts it is different. The commands and views do not know wh
 
 **Vercel and Supabase:** create a project at [Supabase](https://supabase.com) and copy the connection string of the session pooler. Import this folder at [Vercel](https://vercel.com) and set it as `POSTGRES_URL`. The tables are created with the first request. A free project at Supabase is paused when nobody uses it for a while. The pages notice that and go on in the browser.
 
-**Only the browser:** `VITE_LOCAL=1 npm run build --prefix frontend` gives files that need no server.
+**Only the browser:** `VITE_LOCAL=1 npm run build --prefix frontend` gives files that need no server. [This workflow](../.github/workflows/pages.yml) puts them on GitHub Pages with every change.
 
 ## Tests
 
