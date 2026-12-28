@@ -3,8 +3,8 @@
 import { createEventStore, InMemoryStorage } from 'boundlessdb/browser'
 import { consistency, type ShopEvent } from '../../src/events'
 import { createShop, fillShelves, type Shop } from '../../src/shop'
+import { EVENTS_KEY as KEY } from './cartId'
 
-const KEY = 'shopping-cart-events'
 
 function savedEvents(): ShopEvent[] {
   try {

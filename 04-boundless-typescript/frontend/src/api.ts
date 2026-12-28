@@ -7,9 +7,8 @@ import type { Shop } from '../../src/shop'
 import type { Order } from '../../src/slices/orders'
 import type { Cart } from '../../src/slices/cart'
 
-export type Api = Pick<Shop, 'execute' | 'report' | 'inventory' | 'prices' | 'orders' | 'cart' | 'log' | 'overview'>
+export type Api = Pick<Shop, 'execute' | 'report' | 'inventory' | 'prices' | 'orders' | 'cart' | 'log'>
 export type LoggedEvent = Awaited<ReturnType<Shop['log']>>[number]
-export type Overview = Awaited<ReturnType<Shop['overview']>>
 export type { Cart, Order }
 
 async function request<T>(address: string, data?: unknown): Promise<T> {
@@ -31,7 +30,6 @@ const server: Api = {
   orders: () => request('views/Orders'),
   cart: cartId => request(`views/Cart?cartId=${encodeURIComponent(cartId)}`),
   log: () => request('views/Log'),
-  overview: () => request('views/Overview'),
 }
 
 const PATIENCE_MS = 10_000
@@ -61,4 +59,3 @@ export const fetchPrices = async () => (await api()).prices()
 export const fetchOrders = async () => (await api()).orders()
 export const fetchCart = async (cartId: string) => (await api()).cart(cartId)
 export const fetchLog = async () => (await api()).log()
-export const fetchOverview = async () => (await api()).overview()
