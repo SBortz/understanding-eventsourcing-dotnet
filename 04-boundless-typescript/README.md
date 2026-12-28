@@ -2,7 +2,7 @@
 
 A customer fills a cart and orders it. Meanwhile the warehouse and pricing change things, and the shop reacts. The same example as in the other folders, in TypeScript, from the model to a running application.
 
-**[Try it](https://understanding-eventsourcing-dotnet.vercel.app)** · [The model](shopping.giraflow.json), made with [Giraflow](https://giraflow.dev) · Built with [BoundlessDB](https://boundlessdb.dev)
+**[Two customers, one webcam](https://boundlessdb.dev/shop)** shows it at work · [The model](shopping.giraflow.json), made with [Giraflow](https://giraflow.dev) · Built with [BoundlessDB](https://boundlessdb.dev)
 
 ## Run It
 
