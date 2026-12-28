@@ -1,42 +1,27 @@
-// RemoveItem decider slice
+import { Refused, type ShopCommand } from '../events.js';
 
-import type { ShoppingEvent, ItemRemoved } from '../domain/events.js';
-import { buildState, type CartState } from '../domain/cart.js';
-import { readCartEvents, appendCartEvents } from '../store/helpers.js';
+/** The items that are in the cart now */
+type State = string[];
 
-// Command
-export interface RemoveItemCommand {
-  itemId: string;
-  cartId: string;
-}
-
-// Error
-export class ItemCanNotBeRemovedException extends Error {
-  constructor(itemId: string) {
-    super(`Item '${itemId}' cannot be removed because it does not exist in the cart.`);
-    this.name = 'ItemCanNotBeRemovedException';
-  }
-}
-
-// Decider
-export function removeItemDecider(state: CartState, command: RemoveItemCommand): ShoppingEvent[] {
-  if (!state.cartItems.has(command.itemId)) {
-    throw new ItemCanNotBeRemovedException(command.itemId);
-  }
-
-  const event: ItemRemoved = {
-    type: 'ItemRemoved',
-    data: { itemId: command.itemId, cartId: command.cartId },
-  };
-
-  return [event];
-}
-
-// Usecase
-export async function executeRemoveItem(command: RemoveItemCommand): Promise<{ success: boolean; events: ShoppingEvent[] }> {
-  const events = await readCartEvents(command.cartId);
-  const state = buildState(events);
-  const newEvents = removeItemDecider(state, command);
-  await appendCartEvents(command.cartId, newEvents);
-  return { success: true, events: newEvents };
-}
+export const removeItem = ({ cartId, itemId }: { cartId: string; itemId: string }): ShopCommand<State> => ({
+  query: q => q.matchKeys({ cart: cartId }),
+  init: () => [],
+  evolve: (items, { type, data }) => {
+    switch (type) {
+      case 'ItemAdded':
+        return [...items, data.itemId];
+      case 'ItemRemoved':
+      case 'ItemArchived':
+        return items.filter(id => id !== data.itemId);
+      case 'CartCleared':
+      case 'CartSubmitted':
+        return [];
+      default:
+        return items;
+    }
+  },
+  decide: items => {
+    if (!items.includes(itemId)) throw new Refused('This item is not in the cart');
+    return [{ type: 'ItemRemoved', data: { cartId, itemId } }];
+  },
+});

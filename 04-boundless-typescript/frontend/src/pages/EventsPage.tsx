@@ -1,14 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
-
-const BASE = '/api';
-
-interface StoredEvent {
-  position: number;
-  type: string;
-  data: Record<string, unknown>;
-  keys: Array<{ name: string; value: string }>;
-  timestamp: string;
-}
+import { fetchLog, type LoggedEvent } from '../api';
 
 const EVENT_COLORS: Record<string, string> = {
   CartCreated: '#7aa2f7',
@@ -24,8 +15,7 @@ const EVENT_COLORS: Record<string, string> = {
 };
 
 export default function EventsPage() {
-  const [events, setEvents] = useState<StoredEvent[]>([]);
-  const [shownEvents, setShownEvents] = useState(0);
+  const [events, setEvents] = useState<LoggedEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [filterType, setFilterType] = useState<string>('');
   const [filterKey, setFilterKey] = useState<string>('');
@@ -33,11 +23,7 @@ export default function EventsPage() {
   const refresh = useCallback(async (initial = false) => {
     if (initial) setLoading(true);
     try {
-      const res = await fetch(`${BASE}/debug-events`);
-      const data = await res.json();
-      setEvents(data.events ?? data);
-      // total no longer displayed
-      setShownEvents((data.events ?? data).length);
+      setEvents(await fetchLog());
     } catch {
       // ignore
     } finally {
@@ -47,27 +33,24 @@ export default function EventsPage() {
 
   useEffect(() => {
     refresh(true);
-    const interval = setInterval(() => refresh(), 1000);
+    const interval = setInterval(() => refresh(), 2000);
     return () => clearInterval(interval);
   }, [refresh]);
 
   const eventTypes = [...new Set(events.map(e => e.type))].sort();
   const keyNames = [...new Set(events.flatMap(e => e.keys.map(k => `${k.name}:${k.value}`)))].sort();
 
-  const filtered = events
-    .filter(e => {
-      if (filterType && e.type !== filterType) return false;
-      if (filterKey && !e.keys.some(k => `${k.name}:${k.value}` === filterKey)) return false;
-      return true;
-    })
-    .slice()
-    .reverse();
+  // The latest first
+  const filtered = events.filter(e => {
+    if (filterType && e.type !== filterType) return false;
+    return !filterKey || e.keys.some(k => `${k.name}:${k.value}` === filterKey);
+  });
 
   return (
     <div className="page" style={{ maxWidth: 1100 }}>
       <h1>📜 Events</h1>
       <p className="subtitle">
-        Showing last <strong>{shownEvents}</strong> events
+        Showing last <strong>{events.length}</strong> events
       </p>
 
       <div className="explorer-tabs">

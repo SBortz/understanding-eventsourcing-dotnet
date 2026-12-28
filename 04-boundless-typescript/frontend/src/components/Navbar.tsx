@@ -1,16 +1,18 @@
 import { useState, useEffect } from 'react';
 import { NavLink } from 'react-router-dom';
-import { fetchCartItems } from '../api';
+import { fetchCart, shop } from '../api';
 import { getCartId } from '../cartId';
 import './Navbar.css';
 
 export default function Navbar() {
   const [itemCount, setItemCount] = useState(0);
+  const [isLocal, setIsLocal] = useState(false);
 
   useEffect(() => {
+    shop.then((opened) => setIsLocal(opened.isLocal));
     const poll = () => {
-      fetchCartItems(getCartId())
-        .then(cart => setItemCount(cart?.items?.length ?? 0))
+      fetchCart(getCartId())
+        .then(cart => setItemCount(cart.items.length))
         .catch(() => {});
     };
     poll();
@@ -19,6 +21,7 @@ export default function Navbar() {
   }, []);
 
   return (
+    <>
     <nav className="navbar">
       <div className="navbar-inner">
         <NavLink to="/" className="navbar-brand">
@@ -49,5 +52,11 @@ export default function Navbar() {
         </div>
       </div>
     </nav>
+    {isLocal && (
+      <p className="local-notice">
+        This shop runs in your browser. There is no server, and nobody else sees your orders.
+      </p>
+    )}
+    </>
   );
 }

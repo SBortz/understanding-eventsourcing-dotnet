@@ -1,98 +1,60 @@
-import type { ShoppingEvent, InventoryChanged } from '../domain/events.js';
-import { buildState, type CartState } from '../domain/cart.js';
-import { readCartEventsWithCondition, readEventsByTypeWithCondition } from '../store/helpers.js';
-import { getStore } from '../store/setup.js';
-import { mergeConditions } from 'boundlessdb';
+import { Refused, type OrderedProduct, type ShopCommand } from '../events.js';
 
-export interface SubmitCartCommand {
-  cartId: string;
-  orderedProducts: Array<{ productId: string; totalPrice: number }>;
+interface State {
+  /** itemId → productId */
+  items: Record<string, string>;
+  submitted: boolean;
+  inventory: Record<string, number>;
 }
 
-function buildInventories(inventoryEvents: InventoryChanged[]): Map<string, number> {
-  const inventories = new Map<string, number>();
-  for (const event of inventoryEvents) {
-    inventories.set(event.data.productId, event.data.inventory);
-  }
-  return inventories;
-}
-
-function checkInventory(state: CartState, inventories: Map<string, number>): void {
-  // Count how many of each product are in the cart
-  const productCounts = new Map<string, number>();
-  for (const [, productId] of state.cartItems) {
-    productCounts.set(productId, (productCounts.get(productId) ?? 0) + 1);
-  }
-
-  for (const [productId, needed] of productCounts) {
-    const available = inventories.get(productId) ?? 0;
-    if (available < needed) {
-      throw new Error(
-        `Product ${productId} is out of stock (need ${needed}, have ${available})`,
-      );
+/**
+ * The interesting one. It depends on the cart and on the stock of each product in it, which have nothing to do with each
+ * other otherwise. If somebody buys the last one meanwhile, this decides again. No stream contains both.
+ */
+export const submitCart = ({ cartId, orderedProducts }: { cartId: string; orderedProducts: OrderedProduct[] }): ShopCommand<State> => ({
+  query: q =>
+    orderedProducts.reduce(
+      (query, { productId }) => query.matchTypeAndKeys('InventoryChanged', { product: productId }),
+      q.matchKeys({ cart: cartId })
+    ),
+  init: () => ({ items: {}, submitted: false, inventory: {} }),
+  evolve: (state, { type, data }) => {
+    switch (type) {
+      case 'ItemAdded':
+        return { ...state, items: { ...state.items, [data.itemId]: data.productId } };
+      case 'ItemRemoved':
+      case 'ItemArchived': {
+        const { [data.itemId]: _, ...items } = state.items;
+        return { ...state, items };
+      }
+      case 'CartCleared':
+        return { ...state, items: {} };
+      case 'CartSubmitted':
+        return { ...state, submitted: true };
+      case 'InventoryChanged':
+        return { ...state, inventory: { ...state.inventory, [data.productId]: data.inventory } };
+      default:
+        return state;
     }
-  }
-}
+  },
+  decide: ({ items, submitted, inventory }) => {
+    if (submitted) throw new Refused('This cart has been ordered already');
+    const inCart = Object.values(items).sort();
+    if (inCart.length === 0) throw new Refused('The cart is empty');
+    const ordered = orderedProducts.map(p => p.productId).sort();
+    if (ordered.join() !== inCart.join()) throw new Refused('The cart has changed. Please look at it again');
 
-export function submitCartDecider(
-  state: CartState,
-  inventories: Map<string, number>,
-  command: SubmitCartCommand,
-): ShoppingEvent[] {
-  checkInventory(state, inventories);
-
-  if (state.cartItems.size === 0) {
-    throw new Error('Cannot submit an empty cart');
-  }
-
-  if (state.isSubmitted) {
-    throw new Error('Cart has already been submitted');
-  }
-
-  const events: ShoppingEvent[] = [];
-
-  events.push({
-    type: 'CartSubmitted',
-    data: {
-      cartId: command.cartId,
-      orderedProducts: command.orderedProducts,
-    },
-  });
-
-  // Reduce inventory for each ordered product
-  for (const [, productId] of state.cartItems) {
-    const current = inventories.get(productId) ?? 0;
-    events.push({
-      type: 'InventoryChanged',
-      data: {
-        productId,
-        inventory: current - 1,
-      },
-    });
-  }
-
-  return events;
-}
-
-export async function executeSubmitCart(command: SubmitCartCommand): Promise<{ success: boolean; events: ShoppingEvent[] }> {
-  // Read from both boundaries
-  const { events: cartEvents, appendCondition: cartCondition } =
-    await readCartEventsWithCondition(command.cartId);
-  const state = buildState(cartEvents);
-
-  const { events: inventoryEvents, appendCondition: inventoryCondition } =
-    await readEventsByTypeWithCondition('InventoryChanged');
-  const inventories = buildInventories(inventoryEvents as InventoryChanged[]);
-
-  const newEvents = submitCartDecider(state, inventories, command);
-
-  // Single append — protects both cart and inventory boundaries
-  const store = await getStore();
-  const merged = mergeConditions(cartCondition, inventoryCondition);
-  await store.append(
-    newEvents.map((e) => ({ type: e.type, data: e.data as Record<string, unknown> })),
-    merged,
-  );
-
-  return { success: true, events: newEvents };
-}
+    const left = { ...inventory };
+    for (const productId of inCart) {
+      left[productId] = (left[productId] ?? 0) - 1;
+      if (left[productId] < 0) throw new Refused(`Not enough in stock: ${productId}`);
+    }
+    return [
+      { type: 'CartSubmitted', data: { cartId, orderedProducts } },
+      ...[...new Set(inCart)].map(productId => ({
+        type: 'InventoryChanged' as const,
+        data: { productId, inventory: left[productId] },
+      })),
+    ];
+  },
+});

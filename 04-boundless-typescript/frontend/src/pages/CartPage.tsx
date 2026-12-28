@@ -1,17 +1,11 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { PRODUCTS } from '../products';
-import {
-  fetchCartItems,
-  removeItem,
-  clearCart,
-  submitCart,
-} from '../api';
+import { execute, fetchCart, type Cart } from '../api';
 import { getCartId, resetCartId } from '../cartId';
-import type { CartItem, CartItemsView } from '../types';
 
 export default function CartPage() {
-  const [cart, setCart] = useState<CartItemsView | null>(null);
+  const [cart, setCart] = useState<Cart | null>(null);
   const [busy, setBusy] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [toast, setToast] = useState<{
@@ -27,7 +21,7 @@ export default function CartPage() {
 
   const refresh = useCallback(async () => {
     try {
-      const data = await fetchCartItems(cartId);
+      const data = await fetchCart(cartId);
       setCart(data);
     } catch {
       setCart({ cartId, totalPrice: 0, items: [] });
@@ -43,13 +37,13 @@ export default function CartPage() {
     setTimeout(() => setToast(null), 2500);
   };
 
-  const findProduct = (item: CartItem) =>
+  const findProduct = (item: Cart['items'][number]) =>
     PRODUCTS.find((p) => p.productId === item.productId);
 
   const handleRemove = async (itemId: string) => {
     setBusy(true);
     try {
-      await removeItem({ cartId, itemId });
+      await execute('RemoveItem', { cartId, itemId });
       showToast('Item removed', 'success');
       await refresh();
     } catch (err: unknown) {
@@ -64,7 +58,7 @@ export default function CartPage() {
   const handleClear = async () => {
     setBusy(true);
     try {
-      await clearCart(cartId);
+      await execute('ClearCart', { cartId });
       showToast('Cart cleared', 'success');
       await refresh();
     } catch (err: unknown) {
@@ -84,19 +78,21 @@ export default function CartPage() {
         productId: item.productId,
         totalPrice: item.price,
       }));
-      await submitCart({ cartId, orderedProducts });
+      await execute('SubmitCart', { cartId, orderedProducts });
       resetCartId();
       setSubmitted(true);
     } catch (err: unknown) {
       const msg =
         err instanceof Error ? err.message : 'Failed to submit cart';
       // Already submitted cart — reset and show success
-      if (msg.includes('already been submitted')) {
+      if (msg.includes('ordered already')) {
         resetCartId();
         setSubmitted(true);
         return;
       }
       showToast(msg, 'error');
+      // The price or the stock may have changed meanwhile
+      await refresh();
     } finally {
       setBusy(false);
     }
@@ -105,7 +101,7 @@ export default function CartPage() {
   const handleNewCart = () => {
     resetCartId();
     setSubmitted(false);
-    navigate('/');
+    navigate('/catalog');
   };
 
   if (submitted) {
@@ -147,7 +143,7 @@ export default function CartPage() {
           <div className="empty-cart-icon">🛒</div>
           <h2>Your cart is empty</h2>
           <p>Add some products from the catalog!</p>
-          <Link to="/" className="nav-link" style={{ marginTop: 16, display: 'inline-block' }}>
+          <Link to="/catalog" className="nav-link" style={{ marginTop: 16, display: 'inline-block' }}>
             ← Browse Products
           </Link>
         </div>
@@ -222,14 +218,14 @@ export default function CartPage() {
                   Clear Cart
                 </button>
 
-                <Link to="/" className="continue-link">
+                <Link to="/catalog" className="continue-link">
                   Continue Shopping
                 </Link>
               </>
             )}
             {isReadOnly && (
-              <Link to="/explorer" className="continue-link" style={{ marginTop: 16 }}>
-                ← Back to Explorer
+              <Link to="/state" className="continue-link" style={{ marginTop: 16 }}>
+                ← Back to the state views
               </Link>
             )}
           </div>

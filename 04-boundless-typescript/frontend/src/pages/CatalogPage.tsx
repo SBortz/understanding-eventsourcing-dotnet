@@ -1,8 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { PRODUCTS } from '../products';
-import { fetchInventories, fetchPrices, fetchCartItems, addItem } from '../api';
+import { execute, fetchCart, fetchInventories, fetchPrices } from '../api';
 import { getCartId, generateItemId } from '../cartId';
-import type { Inventories } from '../types';
 
 function stockLabel(count: number | undefined): {
   text: string;
@@ -20,7 +19,7 @@ function stockLabel(count: number | undefined): {
 }
 
 export default function CatalogPage() {
-  const [inventories, setInventories] = useState<Inventories>({});
+  const [inventories, setInventories] = useState<Record<string, number>>({});
   const [prices, setPrices] = useState<Record<string, number>>({});
   const [cartCount, setCartCount] = useState(0);
   const [loading, setLoading] = useState<string | null>(null);
@@ -36,23 +35,13 @@ export default function CatalogPage() {
       const [inv, priceOverrides, cart] = await Promise.all([
         fetchInventories(),
         fetchPrices(),
-        fetchCartItems(cartId),
+        fetchCart(cartId),
       ]);
       setInventories(inv);
       setPrices(priceOverrides);
-      setCartCount(cart.items?.length ?? 0);
+      setCartCount(cart.items.length);
     } catch {
-      // Cart may not exist yet — that's fine
-      try {
-        const [inv, priceOverrides] = await Promise.all([
-          fetchInventories(),
-          fetchPrices(),
-        ]);
-        setInventories(inv);
-        setPrices(priceOverrides);
-      } catch {
-        // backend may be down
-      }
+      // Tried again with the next click
     }
   }, [cartId]);
 
@@ -74,7 +63,7 @@ export default function CatalogPage() {
 
     setLoading(productId);
     try {
-      await addItem({
+      await execute('AddItem', {
         cartId,
         itemId: generateItemId(),
         productId: product.productId,

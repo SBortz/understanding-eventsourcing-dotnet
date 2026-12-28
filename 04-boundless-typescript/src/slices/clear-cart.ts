@@ -1,28 +1,11 @@
-import type { ShoppingEvent } from '../domain/events.js';
-import { buildState, type CartState } from '../domain/cart.js';
-import { readCartEvents, appendCartEvents } from '../store/helpers.js';
+import type { ShopCommand } from '../events.js';
 
-export interface ClearCartCommand {
-  cartId: string;
-}
+/** Whether there is anything to clear */
+type State = boolean;
 
-export function clearCartDecider(state: CartState, command: ClearCartCommand): ShoppingEvent[] {
-  if (state.cartId === null) {
-    throw new Error(`Cart ${command.cartId} does not exist`);
-  }
-
-  return [
-    {
-      type: 'CartCleared',
-      data: { cartId: state.cartId },
-    },
-  ];
-}
-
-export async function executeClearCart(command: ClearCartCommand): Promise<{ success: boolean; events: ShoppingEvent[] }> {
-  const existingEvents = await readCartEvents(command.cartId);
-  const state = buildState(existingEvents);
-  const newEvents = clearCartDecider(state, command);
-  await appendCartEvents(command.cartId, newEvents);
-  return { success: true, events: newEvents };
-}
+export const clearCart = ({ cartId }: { cartId: string }): ShopCommand<State> => ({
+  query: q => q.matchTypeAndKeys(['ItemAdded', 'CartCleared', 'CartSubmitted'], { cart: cartId }),
+  init: () => false,
+  evolve: (_, { type }) => type === 'ItemAdded',
+  decide: hasItems => (hasItems ? [{ type: 'CartCleared', data: { cartId } }] : []),
+});

@@ -1,1421 +1,305 @@
 {
-  "$schema": "./giraflow.schema.json",
+  "$schema": "https://www.giraflow.dev/giraflow.schema.json",
   "name": "Shopping Cart",
-  "description": "An event-sourced shopping cart system using the decider pattern. Customers can add items to their cart, submit for checkout (with inventory validation), and carts are published to an external system via Kafka. External price changes trigger automatic archival of affected items.",
-  "version": "1.0.0",
+  "description": "A customer fills a cart and orders it. Meanwhile, the warehouse and pricing change things, and the shop reacts.",
+  "version": "2.0.0",
   "timeline": [
-    {
-      "type": "event",
-      "name": "InventoryChanged",
-      "tick": 1,
-      "system": "Inventory System",
-      "example": {
-        "ProductId": "550e8400-e29b-41d4-a716-446655440001",
-        "Inventory": 50
-      }
-    },
-    {
-      "type": "state",
-      "name": "InventoriesSV",
-      "tick": 2,
-      "sourcedFrom": [
-        "InventoryChanged"
-      ],
-      "example": {
-        "550e8400-e29b-41d4-a716-446655440001": 50
-      }
-    },
-    {
-      "type": "actor",
-      "name": "Customer",
-      "tick": 3,
-      "readsView": "InventoriesSV",
-      "sendsCommand": "AddItemCommand",
-      "role": "Customer",
-      "wireframes": [
-        "wireframes/customer-inventory-3.html",
-        "wireframes/customer-inventory-4.html"
-      ]
-    },
-    {
-      "type": "command",
-      "name": "AddItemCommand",
-      "tick": 4,
-      "example": {
-        "CartId": "550e8400-e29b-41d4-a716-446655440010",
-        "Description": "Wireless Mouse",
-        "Image": "mouse.jpg",
-        "Price": 29.99,
-        "ItemId": "550e8400-e29b-41d4-a716-446655440020",
-        "ProductId": "550e8400-e29b-41d4-a716-446655440001"
-      },
-      "attachments": [
-        {
-          "type": "note",
-          "label": "Business Rule",
-          "content": "A cart can hold a maximum of 3 items. This limit is enforced at the command level."
-        },
-        {
-          "type": "link",
-          "label": "Cart API Documentation",
-          "url": "https://example.com/api/cart"
-        }
-      ]
-    },
-    {
-      "type": "event",
-      "name": "CartCreated",
-      "tick": 5,
-      "producedBy": "AddItemCommand-4",
-      "example": {
-        "CartId": "550e8400-e29b-41d4-a716-446655440010"
-      }
-    },
-    {
-      "type": "event",
-      "name": "ItemAdded",
-      "tick": 6,
-      "producedBy": "AddItemCommand-4",
-      "example": {
-        "CartId": "550e8400-e29b-41d4-a716-446655440010",
-        "Description": "Wireless Mouse",
-        "Image": "mouse.jpg",
-        "Price": 29.99,
-        "ItemId": "550e8400-e29b-41d4-a716-446655440020",
-        "ProductId": "550e8400-e29b-41d4-a716-446655440001"
-      }
-    },
-    {
-      "type": "state",
-      "name": "CartItemsStateView",
-      "tick": 7,
-      "sourcedFrom": [
-        "CartCreated",
-        "ItemAdded",
-        "ItemRemoved",
-        "ItemArchived",
-        "CartCleared"
-      ],
-      "example": {
-        "CartId": "550e8400-e29b-41d4-a716-446655440010",
-        "TotalPrice": 29.99,
-        "CartItems": [
-          {
-            "CartId": "550e8400-e29b-41d4-a716-446655440010",
-            "Description": "Wireless Mouse",
-            "Image": "mouse.jpg",
-            "Price": 29.99,
-            "ItemId": "550e8400-e29b-41d4-a716-446655440020",
-            "ProductId": "550e8400-e29b-41d4-a716-446655440001"
-          }
-        ]
-      }
-    },
-    {
-      "type": "actor",
-      "name": "Customer",
-      "tick": 8,
-      "readsView": "CartItemsStateView",
-      "sendsCommand": "SubmitCartCommand",
-      "role": "Customer",
-      "wireframes": [
-        "wireframes/customer-cart-8.html"
-      ]
-    },
-    {
-      "type": "command",
-      "name": "SubmitCartCommand",
-      "tick": 9,
-      "example": {
-        "CartId": "550e8400-e29b-41d4-a716-446655440010",
-        "OrderedProducts": [
-          {
-            "ProductId": "550e8400-e29b-41d4-a716-446655440001",
-            "TotalPrice": 29.99
-          }
-        ]
-      }
-    },
-    {
-      "type": "event",
-      "name": "CartSubmitted",
-      "tick": 10,
-      "producedBy": "SubmitCartCommand-9",
-      "example": {
-        "CartId": "550e8400-e29b-41d4-a716-446655440010",
-        "OrderedProducts": [
-          {
-            "ProductId": "550e8400-e29b-41d4-a716-446655440001",
-            "Price": 29.99
-          }
-        ],
-        "TotalPrice": 29.99
-      }
-    },
-    {
-      "type": "event",
-      "name": "InventoryChanged",
-      "tick": 11,
-      "producedBy": "SubmitCartCommand-9",
-      "example": {
-        "ProductId": "550e8400-e29b-41d4-a716-446655440001",
-        "Inventory": 49
-      }
-    },
-    {
-      "type": "state",
-      "name": "OrdersSV",
-      "tick": 12,
-      "sourcedFrom": [
-        "CartSubmitted"
-      ],
-      "example": [
-        {
-          "CartId": "550e8400-e29b-41d4-a716-446655440010",
-          "OrderedProducts": [
-            {
-              "ProductId": "550e8400-e29b-41d4-a716-446655440001",
-              "Price": 29.99
-            }
-          ],
-          "TotalPrice": 29.99,
-          "SubmittedAt": "2026-02-27T12:00:00Z"
-        }
-      ]
-    },
-    {
-      "type": "actor",
-      "name": "Customer",
-      "tick": 13,
-      "readsView": "OrdersSV",
-      "role": "Customer",
-      "wireframes": [
-        "wireframes/customer-orders-12.html"
-      ]
-    },
-    {
-      "type": "state",
-      "name": "SubmittedCartDataSV",
-      "tick": 14,
-      "sourcedFrom": [
-        "CartSubmitted",
-        "CartPublished"
-      ],
-      "example": [
-        {
-          "CartId": "550e8400-e29b-41d4-a716-446655440010",
-          "OrderedProducts": [
-            {
-              "ProductId": "550e8400-e29b-41d4-a716-446655440001",
-              "Price": 29.99
-            }
-          ],
-          "TotalPrice": 29.99
-        }
-      ]
-    },
-    {
-      "type": "actor",
-      "name": "CartPublisherProcessor",
-      "tick": 15,
-      "readsView": "SubmittedCartDataSV",
-      "sendsCommand": "PublishCartCommand",
-      "role": "system"
-    },
-    {
-      "type": "command",
-      "name": "PublishCartCommand",
-      "tick": 16,
-      "example": {
-        "CartId": "550e8400-e29b-41d4-a716-446655440010",
-        "OrderedProducts": [
-          {
-            "ProductId": "550e8400-e29b-41d4-a716-446655440001",
-            "Price": 29.99
-          }
-        ],
-        "TotalPrice": 29.99
-      }
-    },
-    {
-      "type": "event",
-      "name": "CartPublished",
-      "tick": 17,
-      "producedBy": "PublishCartCommand-16",
-      "example": {
-        "CartId": "550e8400-e29b-41d4-a716-446655440010"
-      }
-    },
-    {
-      "type": "event",
-      "name": "PriceChanged",
-      "tick": 18,
-      "system": "Pricing System",
-      "example": {
-        "ProductId": "550e8400-e29b-41d4-a716-446655440001",
-        "OldPrice": 29.99,
-        "NewPrice": 24.99
-      }
-    },
-    {
-      "type": "state",
-      "name": "ChangedPricesSV",
-      "tick": 19,
-      "sourcedFrom": [
-        "PriceChanged"
-      ],
-      "example": {
-        "550e8400-e29b-41d4-a716-446655440001": {
-          "OldPrice": 29.99,
-          "NewPrice": 24.99
-        }
-      }
-    },
-    {
-      "type": "state",
-      "name": "CartsWithProductsSV",
-      "tick": 20,
-      "sourcedFrom": [
-        "ItemAdded",
-        "ItemRemoved",
-        "ItemArchived",
-        "CartCleared"
-      ],
-      "example": [
-        {
-          "CartId": "550e8400-e29b-41d4-a716-446655440010",
-          "ProductId": "550e8400-e29b-41d4-a716-446655440001"
-        }
-      ]
-    },
-    {
-      "type": "actor",
-      "name": "ArchiveItemSchedulerProcessor",
-      "tick": 21,
-      "readsView": "ChangedPricesSV",
-      "sendsCommand": "ArchiveItemCommand",
-      "role": "system"
-    },
-    {
-      "type": "command",
-      "name": "ArchiveItemCommand",
-      "tick": 22,
-      "example": {
-        "CartId": "550e8400-e29b-41d4-a716-446655440010",
-        "ProductId": "550e8400-e29b-41d4-a716-446655440001"
-      }
-    },
-    {
-      "type": "event",
-      "name": "ItemArchived",
-      "tick": 23,
-      "producedBy": "ArchiveItemCommand-22",
-      "example": {
-        "CartId": "550e8400-e29b-41d4-a716-446655440010",
-        "ItemId": "550e8400-e29b-41d4-a716-446655440001"
-      }
-    },
-    {
-      "type": "command",
-      "name": "RemoveItemCommand",
-      "tick": 24,
-      "example": {
-        "ItemId": "550e8400-e29b-41d4-a716-446655440020",
-        "CartId": "550e8400-e29b-41d4-a716-446655440010"
-      }
-    },
-    {
-      "type": "event",
-      "name": "ItemRemoved",
-      "tick": 25,
-      "producedBy": "RemoveItemCommand-24",
-      "example": {
-        "ItemId": "550e8400-e29b-41d4-a716-446655440020",
-        "CartId": "550e8400-e29b-41d4-a716-446655440010"
-      }
-    },
-    {
-      "type": "command",
-      "name": "CartClearedCommand",
-      "tick": 26,
-      "example": {
-        "CartId": "550e8400-e29b-41d4-a716-446655440010"
-      }
-    },
-    {
-      "type": "event",
-      "name": "CartCleared",
-      "tick": 27,
-      "producedBy": "CartClearedCommand-26",
-      "example": {
-        "CartId": "550e8400-e29b-41d4-a716-446655440010"
-      }
-    },
-    {
-      "type": "event",
-      "name": "CartPublicationFailed",
-      "tick": 28,
-      "producedBy": "PublishCartCommand-16",
-      "example": {
-        "CommandCartId": "550e8400-e29b-41d4-a716-446655440010"
-      }
-    }
+    {"type": "event", "name": "InventoryChanged", "tick": 10, "system": "Warehouse", "note": "The warehouse says how many there are. The shop only listens.", "example": {"productId": "wireless-mouse", "inventory": 5}},
+    {"type": "event", "name": "InventoryChanged", "tick": 20, "system": "Warehouse", "example": {"productId": "usb-c-hub", "inventory": 3}},
+    {"type": "state", "name": "Inventory", "tick": 30, "sourcedFrom": ["InventoryChanged"], "example": {"wireless-mouse": 5, "usb-c-hub": 3}},
+    {"type": "actor", "name": "Customer", "tick": 40, "readsView": "Inventory", "sendsCommand": "AddItem", "role": "Customer", "wireframes": ["wireframes/catalog.html"]},
+    {"type": "command", "name": "AddItem", "tick": 50, "example": {"cartId": "cart-1", "itemId": "item-1", "productId": "wireless-mouse", "description": "Wireless Mouse", "price": 29.99}},
+    {"type": "event", "name": "CartCreated", "tick": 60, "producedBy": "AddItem-50", "note": "Nobody has to create a cart. It is there with the first item.", "example": {"cartId": "cart-1"}},
+    {"type": "event", "name": "ItemAdded", "tick": 70, "producedBy": "AddItem-50", "example": {"cartId": "cart-1", "itemId": "item-1", "productId": "wireless-mouse", "description": "Wireless Mouse", "price": 29.99}},
+    {"type": "state", "name": "Cart", "tick": 80, "sourcedFrom": ["CartCreated", "ItemAdded", "ItemRemoved", "ItemArchived", "CartCleared"], "example": {"cartId": "cart-1", "items": [{"itemId": "item-1", "productId": "wireless-mouse", "description": "Wireless Mouse", "price": 29.99}], "totalPrice": 29.99}},
+    {"type": "actor", "name": "Customer", "tick": 90, "readsView": "Cart", "sendsCommand": "ClearCart", "role": "Customer", "wireframes": ["wireframes/cart.html"]},
+    {"type": "command", "name": "ClearCart", "tick": 100, "example": {"cartId": "cart-1"}},
+    {"type": "event", "name": "CartCleared", "tick": 110, "producedBy": "ClearCart-100", "example": {"cartId": "cart-1"}},
+    {"type": "state", "name": "Cart", "tick": 120, "sourcedFrom": ["CartCreated", "ItemAdded", "ItemRemoved", "ItemArchived", "CartCleared"], "example": {"cartId": "cart-1", "items": [], "totalPrice": 0}},
+    {"type": "actor", "name": "Customer", "tick": 130, "readsView": "Inventory", "sendsCommand": "AddItem", "role": "Customer", "wireframes": ["wireframes/catalog.html"]},
+    {"type": "command", "name": "AddItem", "tick": 140, "example": {"cartId": "cart-1", "itemId": "item-2", "productId": "usb-c-hub", "description": "USB-C Hub", "price": 49.99}},
+    {"type": "event", "name": "ItemAdded", "tick": 150, "producedBy": "AddItem-140", "example": {"cartId": "cart-1", "itemId": "item-2", "productId": "usb-c-hub", "description": "USB-C Hub", "price": 49.99}},
+    {"type": "actor", "name": "Customer", "tick": 160, "readsView": "Inventory", "sendsCommand": "AddItem", "role": "Customer", "wireframes": ["wireframes/catalog.html"]},
+    {"type": "command", "name": "AddItem", "tick": 170, "example": {"cartId": "cart-1", "itemId": "item-3", "productId": "wireless-mouse", "description": "Wireless Mouse", "price": 29.99}},
+    {"type": "event", "name": "ItemAdded", "tick": 180, "producedBy": "AddItem-170", "example": {"cartId": "cart-1", "itemId": "item-3", "productId": "wireless-mouse", "description": "Wireless Mouse", "price": 29.99}},
+    {"type": "state", "name": "Cart", "tick": 190, "sourcedFrom": ["CartCreated", "ItemAdded", "ItemRemoved", "ItemArchived", "CartCleared"], "example": {"cartId": "cart-1", "items": [{"itemId": "item-2", "productId": "usb-c-hub", "description": "USB-C Hub", "price": 49.99}, {"itemId": "item-3", "productId": "wireless-mouse", "description": "Wireless Mouse", "price": 29.99}], "totalPrice": 79.98}},
+    {"type": "actor", "name": "Customer", "tick": 200, "readsView": "Cart", "sendsCommand": "RemoveItem", "role": "Customer", "wireframes": ["wireframes/cart.html"]},
+    {"type": "command", "name": "RemoveItem", "tick": 210, "example": {"cartId": "cart-1", "itemId": "item-2"}},
+    {"type": "event", "name": "ItemRemoved", "tick": 220, "producedBy": "RemoveItem-210", "example": {"cartId": "cart-1", "itemId": "item-2"}},
+    {"type": "state", "name": "Cart", "tick": 230, "sourcedFrom": ["CartCreated", "ItemAdded", "ItemRemoved", "ItemArchived", "CartCleared"], "example": {"cartId": "cart-1", "items": [{"itemId": "item-3", "productId": "wireless-mouse", "description": "Wireless Mouse", "price": 29.99}], "totalPrice": 29.99}},
+    {"type": "event", "name": "PriceChanged", "tick": 240, "system": "Pricing", "example": {"productId": "wireless-mouse", "oldPrice": 29.99, "newPrice": 24.99}},
+    {"type": "state", "name": "ChangedPrices", "tick": 250, "sourcedFrom": ["PriceChanged"], "example": {"wireless-mouse": 24.99}},
+    {"type": "state", "name": "CartsWithProducts", "tick": 260, "sourcedFrom": ["ItemAdded", "ItemRemoved", "ItemArchived", "CartCleared", "CartSubmitted"], "example": [{"cartId": "cart-1", "itemId": "item-3", "productId": "wireless-mouse", "price": 29.99}]},
+    {"type": "actor", "name": "PriceWatcher", "tick": 270, "readsView": ["ChangedPrices", "CartsWithProducts"], "sendsCommand": "ArchiveItem", "role": "Shop", "note": "Not a person. It looks for items that are in a cart at an old price."},
+    {"type": "command", "name": "ArchiveItem", "tick": 280, "example": {"cartId": "cart-1", "productId": "wireless-mouse"}},
+    {"type": "event", "name": "ItemArchived", "tick": 290, "producedBy": "ArchiveItem-280", "example": {"cartId": "cart-1", "itemId": "item-3"}},
+    {"type": "state", "name": "Cart", "tick": 300, "sourcedFrom": ["CartCreated", "ItemAdded", "ItemRemoved", "ItemArchived", "CartCleared"], "example": {"cartId": "cart-1", "items": [], "totalPrice": 0}},
+    {"type": "actor", "name": "Customer", "tick": 310, "readsView": "Inventory", "sendsCommand": "AddItem", "role": "Customer", "wireframes": ["wireframes/catalog.html"]},
+    {"type": "command", "name": "AddItem", "tick": 320, "example": {"cartId": "cart-1", "itemId": "item-4", "productId": "wireless-mouse", "description": "Wireless Mouse", "price": 24.99}},
+    {"type": "event", "name": "ItemAdded", "tick": 330, "producedBy": "AddItem-320", "example": {"cartId": "cart-1", "itemId": "item-4", "productId": "wireless-mouse", "description": "Wireless Mouse", "price": 24.99}},
+    {"type": "state", "name": "Cart", "tick": 340, "sourcedFrom": ["CartCreated", "ItemAdded", "ItemRemoved", "ItemArchived", "CartCleared"], "example": {"cartId": "cart-1", "items": [{"itemId": "item-4", "productId": "wireless-mouse", "description": "Wireless Mouse", "price": 24.99}], "totalPrice": 24.99}},
+    {"type": "actor", "name": "Customer", "tick": 350, "readsView": "Cart", "sendsCommand": "SubmitCart", "role": "Customer", "wireframes": ["wireframes/cart.html"]},
+    {"type": "command", "name": "SubmitCart", "tick": 360, "note": "This depends on the cart and on the stock. If somebody buys the last one meanwhile, it is decided again.", "example": {"cartId": "cart-1", "orderedProducts": [{"productId": "wireless-mouse", "totalPrice": 24.99}]}},
+    {"type": "event", "name": "CartSubmitted", "tick": 370, "producedBy": "SubmitCart-360", "example": {"cartId": "cart-1", "orderedProducts": [{"productId": "wireless-mouse", "totalPrice": 24.99}]}},
+    {"type": "event", "name": "InventoryChanged", "tick": 380, "producedBy": "SubmitCart-360", "example": {"productId": "wireless-mouse", "inventory": 4}},
+    {"type": "state", "name": "CartsToPublish", "tick": 390, "sourcedFrom": ["CartSubmitted", "CartPublished", "CartPublicationFailed"], "example": ["cart-1"]},
+    {"type": "actor", "name": "CartPublisher", "tick": 400, "readsView": "CartsToPublish", "sendsCommand": "PublishCart", "role": "Shop", "note": "Not a person either. It hands orders over to the shipping service."},
+    {"type": "command", "name": "PublishCart", "tick": 410, "example": {"cartId": "cart-1", "problem": "The shipping service does not answer"}},
+    {"type": "event", "name": "CartPublicationFailed", "tick": 420, "producedBy": "PublishCart-410", "example": {"cartId": "cart-1", "reason": "The shipping service does not answer"}},
+    {"type": "state", "name": "CartsToPublish", "tick": 430, "sourcedFrom": ["CartSubmitted", "CartPublished", "CartPublicationFailed"], "note": "It is still on the list, so nothing is lost.", "example": ["cart-1"]},
+    {"type": "actor", "name": "CartPublisher", "tick": 440, "readsView": "CartsToPublish", "sendsCommand": "PublishCart", "role": "Shop"},
+    {"type": "command", "name": "PublishCart", "tick": 450, "example": {"cartId": "cart-1"}},
+    {"type": "event", "name": "CartPublished", "tick": 460, "producedBy": "PublishCart-450", "example": {"cartId": "cart-1"}},
+    {"type": "state", "name": "CartsToPublish", "tick": 470, "sourcedFrom": ["CartSubmitted", "CartPublished", "CartPublicationFailed"], "example": []},
+    {"type": "state", "name": "Orders", "tick": 480, "sourcedFrom": ["CartSubmitted"], "example": [{"cartId": "cart-1", "orderedProducts": [{"productId": "wireless-mouse", "totalPrice": 24.99}], "totalPrice": 24.99}]},
+    {"type": "actor", "name": "ShopOwner", "tick": 490, "readsView": "Orders", "role": "Shop", "wireframes": ["wireframes/orders.html"]}
   ],
   "specifications": [
     {
-      "name": "InventoriesSV",
-      "type": "state",
-      "scenarios": [
-        {
-          "name": "Track inventory for multiple products",
-          "steps": [
-            {
-              "given": {
-                "event": "InventoryChanged",
-                "data": {
-                  "ProductId": "product-1",
-                  "Inventory": 50
-                }
-              },
-              "then": {
-                "product-1": 50
-              }
-            },
-            {
-              "given": {
-                "event": "InventoryChanged",
-                "data": {
-                  "ProductId": "product-2",
-                  "Inventory": 25
-                }
-              },
-              "then": {
-                "product-1": 50,
-                "product-2": 25
-              }
-            },
-            {
-              "given": {
-                "event": "InventoryChanged",
-                "data": {
-                  "ProductId": "product-1",
-                  "Inventory": 45
-                }
-              },
-              "then": {
-                "product-1": 45,
-                "product-2": 25
-              }
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "name": "AddItemCommand",
       "type": "command",
+      "name": "AddItem",
       "scenarios": [
         {
-          "name": "Create cart and add first item",
+          "name": "The first item creates the cart",
           "steps": [
-            {
-              "type": "command",
-              "when": {
-                "CartId": "cart-1",
-                "Description": "Wireless Mouse",
-                "Image": "mouse.jpg",
-                "Price": 29.99,
-                "ItemId": "item-1",
-                "ProductId": "product-1"
-              },
-              "produces": [
-                {
-                  "event": "CartCreated",
-                  "data": {
-                    "CartId": "cart-1"
-                  }
-                },
-                {
-                  "event": "ItemAdded",
-                  "data": {
-                    "CartId": "cart-1",
-                    "Description": "Wireless Mouse",
-                    "Image": "mouse.jpg",
-                    "Price": 29.99,
-                    "ItemId": "item-1",
-                    "ProductId": "product-1"
-                  }
-                }
-              ]
-            }
+            {"type": "command", "when": {"cartId": "cart-1", "itemId": "item-1", "productId": "wireless-mouse", "price": 10}, "produces": [{"event": "CartCreated", "data": {"cartId": "cart-1"}}, {"event": "ItemAdded", "data": {"cartId": "cart-1", "itemId": "item-1", "productId": "wireless-mouse", "price": 10}}]},
+            {"type": "command", "when": {"cartId": "cart-1", "itemId": "item-2", "productId": "wireless-mouse", "price": 10}, "produces": [{"event": "ItemAdded", "data": {"cartId": "cart-1", "itemId": "item-2", "productId": "wireless-mouse", "price": 10}}]}
           ]
         },
         {
-          "name": "Add item to existing cart",
+          "name": "A cart holds at most three items",
           "steps": [
-            {
-              "type": "events-only",
-              "events": [
-                {
-                  "event": "CartCreated",
-                  "data": {
-                    "CartId": "cart-1"
-                  }
-                },
-                {
-                  "event": "ItemAdded",
-                  "data": {
-                    "CartId": "cart-1",
-                    "ItemId": "item-1",
-                    "ProductId": "product-1",
-                    "Price": 29.99
-                  }
-                }
-              ]
-            },
-            {
-              "type": "command",
-              "when": {
-                "CartId": "cart-1",
-                "Description": "Keyboard",
-                "Image": "keyboard.jpg",
-                "Price": 49.99,
-                "ItemId": "item-2",
-                "ProductId": "product-2"
-              },
-              "produces": [
-                {
-                  "event": "ItemAdded",
-                  "data": {
-                    "CartId": "cart-1",
-                    "Description": "Keyboard",
-                    "Image": "keyboard.jpg",
-                    "Price": 49.99,
-                    "ItemId": "item-2",
-                    "ProductId": "product-2"
-                  }
-                }
-              ]
-            }
+            {"type": "events-only", "events": [{"event": "CartCreated", "data": {"cartId": "cart-1"}}, {"event": "ItemAdded", "data": {"cartId": "cart-1", "itemId": "item-1", "productId": "wireless-mouse", "price": 10}}, {"event": "ItemAdded", "data": {"cartId": "cart-1", "itemId": "item-2", "productId": "wireless-mouse", "price": 10}}, {"event": "ItemAdded", "data": {"cartId": "cart-1", "itemId": "item-3", "productId": "wireless-mouse", "price": 10}}]},
+            {"type": "command", "when": {"cartId": "cart-1", "itemId": "item-4", "productId": "wireless-mouse", "price": 10}, "fails": "A cart holds at most 3 items"}
           ]
         },
         {
-          "name": "Reject when cart has 3 items",
+          "name": "What was removed makes room",
           "steps": [
-            {
-              "type": "events-only",
-              "events": [
-                {
-                  "event": "CartCreated",
-                  "data": {
-                    "CartId": "cart-1"
-                  }
-                },
-                {
-                  "event": "ItemAdded",
-                  "data": {
-                    "CartId": "cart-1",
-                    "ItemId": "item-1",
-                    "ProductId": "product-1",
-                    "Price": 10
-                  }
-                },
-                {
-                  "event": "ItemAdded",
-                  "data": {
-                    "CartId": "cart-1",
-                    "ItemId": "item-2",
-                    "ProductId": "product-2",
-                    "Price": 20
-                  }
-                },
-                {
-                  "event": "ItemAdded",
-                  "data": {
-                    "CartId": "cart-1",
-                    "ItemId": "item-3",
-                    "ProductId": "product-3",
-                    "Price": 30
-                  }
-                }
-              ]
-            },
-            {
-              "type": "command",
-              "when": {
-                "CartId": "cart-1",
-                "Description": "Fourth Item",
-                "Price": 40,
-                "ItemId": "item-4",
-                "ProductId": "product-4"
-              },
-              "fails": "TooManyItemsInCartException: Can only add 3 items to cart"
-            }
+            {"type": "events-only", "events": [{"event": "CartCreated", "data": {"cartId": "cart-1"}}, {"event": "ItemAdded", "data": {"cartId": "cart-1", "itemId": "item-1", "productId": "wireless-mouse", "price": 10}}, {"event": "ItemAdded", "data": {"cartId": "cart-1", "itemId": "item-2", "productId": "wireless-mouse", "price": 10}}, {"event": "ItemAdded", "data": {"cartId": "cart-1", "itemId": "item-3", "productId": "wireless-mouse", "price": 10}}, {"event": "ItemRemoved", "data": {"cartId": "cart-1", "itemId": "item-1"}}]},
+            {"type": "command", "when": {"cartId": "cart-1", "itemId": "item-4", "productId": "wireless-mouse", "price": 10}, "produces": [{"event": "ItemAdded", "data": {"cartId": "cart-1", "itemId": "item-4", "productId": "wireless-mouse", "price": 10}}]}
+          ]
+        },
+        {
+          "name": "Clicked twice is added once",
+          "steps": [
+            {"type": "events-only", "events": [{"event": "CartCreated", "data": {"cartId": "cart-1"}}, {"event": "ItemAdded", "data": {"cartId": "cart-1", "itemId": "item-1", "productId": "wireless-mouse", "price": 10}}]},
+            {"type": "command", "when": {"cartId": "cart-1", "itemId": "item-1", "productId": "wireless-mouse", "price": 10}, "produces": []}
+          ]
+        },
+        {
+          "name": "Nothing is added to an order",
+          "steps": [
+            {"type": "events-only", "events": [{"event": "CartCreated", "data": {"cartId": "cart-1"}}, {"event": "ItemAdded", "data": {"cartId": "cart-1", "itemId": "item-1", "productId": "wireless-mouse", "price": 10}}, {"event": "CartSubmitted", "data": {"cartId": "cart-1", "orderedProducts": [{"productId": "wireless-mouse", "totalPrice": 10}]}}]},
+            {"type": "command", "when": {"cartId": "cart-1", "itemId": "item-2", "productId": "wireless-mouse", "price": 10}, "fails": "This cart has been ordered already"}
           ]
         }
       ]
     },
     {
-      "name": "CartItemsStateView",
-      "type": "state",
-      "scenarios": [
-        {
-          "name": "Show cart with multiple items",
-          "steps": [
-            {
-              "given": {
-                "event": "CartCreated",
-                "data": {
-                  "CartId": "cart-1"
-                }
-              },
-              "then": {
-                "CartId": "cart-1",
-                "TotalPrice": 0,
-                "CartItems": []
-              }
-            },
-            {
-              "given": {
-                "event": "ItemAdded",
-                "data": {
-                  "CartId": "cart-1",
-                  "Description": "Mouse",
-                  "Price": 29.99,
-                  "ItemId": "item-1",
-                  "ProductId": "product-1"
-                }
-              },
-              "then": {
-                "CartId": "cart-1",
-                "TotalPrice": 29.99,
-                "CartItems": [
-                  {
-                    "Description": "Mouse",
-                    "Price": 29.99,
-                    "ItemId": "item-1"
-                  }
-                ]
-              }
-            },
-            {
-              "given": {
-                "event": "ItemAdded",
-                "data": {
-                  "CartId": "cart-1",
-                  "Description": "Keyboard",
-                  "Price": 49.99,
-                  "ItemId": "item-2",
-                  "ProductId": "product-2"
-                }
-              },
-              "then": {
-                "CartId": "cart-1",
-                "TotalPrice": 79.98,
-                "CartItems": [
-                  {
-                    "Description": "Mouse",
-                    "Price": 29.99,
-                    "ItemId": "item-1"
-                  },
-                  {
-                    "Description": "Keyboard",
-                    "Price": 49.99,
-                    "ItemId": "item-2"
-                  }
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Update total when item removed",
-          "steps": [
-            {
-              "given": {
-                "event": "CartCreated",
-                "data": {
-                  "CartId": "cart-1"
-                }
-              },
-              "then": {
-                "CartId": "cart-1",
-                "TotalPrice": 0,
-                "CartItems": []
-              }
-            },
-            {
-              "given": {
-                "event": "ItemAdded",
-                "data": {
-                  "CartId": "cart-1",
-                  "Description": "Mouse",
-                  "Price": 29.99,
-                  "ItemId": "item-1",
-                  "ProductId": "product-1"
-                }
-              },
-              "then": {
-                "CartId": "cart-1",
-                "TotalPrice": 29.99,
-                "CartItems": [
-                  {
-                    "Description": "Mouse",
-                    "Price": 29.99,
-                    "ItemId": "item-1"
-                  }
-                ]
-              }
-            },
-            {
-              "given": {
-                "event": "ItemAdded",
-                "data": {
-                  "CartId": "cart-1",
-                  "Description": "Keyboard",
-                  "Price": 49.99,
-                  "ItemId": "item-2",
-                  "ProductId": "product-2"
-                }
-              },
-              "then": {
-                "CartId": "cart-1",
-                "TotalPrice": 79.98,
-                "CartItems": [
-                  {
-                    "Description": "Mouse",
-                    "Price": 29.99,
-                    "ItemId": "item-1"
-                  },
-                  {
-                    "Description": "Keyboard",
-                    "Price": 49.99,
-                    "ItemId": "item-2"
-                  }
-                ]
-              }
-            },
-            {
-              "given": {
-                "event": "ItemRemoved",
-                "data": {
-                  "ItemId": "item-1",
-                  "CartId": "cart-1"
-                }
-              },
-              "then": {
-                "CartId": "cart-1",
-                "TotalPrice": 49.99,
-                "CartItems": [
-                  {
-                    "Description": "Keyboard",
-                    "Price": 49.99,
-                    "ItemId": "item-2"
-                  }
-                ]
-              }
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "name": "SubmitCartCommand",
       "type": "command",
+      "name": "RemoveItem",
       "scenarios": [
         {
-          "name": "Successfully submit cart with items in stock",
+          "name": "Takes one item out",
           "steps": [
-            {
-              "type": "events-only",
-              "events": [
-                {
-                  "event": "CartCreated",
-                  "data": {
-                    "CartId": "cart-1"
-                  }
-                },
-                {
-                  "event": "ItemAdded",
-                  "data": {
-                    "CartId": "cart-1",
-                    "ItemId": "item-1",
-                    "ProductId": "product-1",
-                    "Price": 29.99
-                  }
-                }
-              ]
-            },
-            {
-              "type": "command",
-              "when": {
-                "CartId": "cart-1",
-                "OrderedProducts": [
-                  {
-                    "ProductId": "product-1",
-                    "TotalPrice": 29.99
-                  }
-                ]
-              },
-              "produces": [
-                {
-                  "event": "CartSubmitted",
-                  "data": {
-                    "CartId": "cart-1",
-                    "TotalPrice": 29.99
-                  }
-                },
-                {
-                  "event": "InventoryChanged",
-                  "data": {
-                    "ProductId": "product-1",
-                    "Inventory": 0
-                  }
-                }
-              ]
-            }
+            {"type": "events-only", "events": [{"event": "CartCreated", "data": {"cartId": "cart-1"}}, {"event": "ItemAdded", "data": {"cartId": "cart-1", "itemId": "item-1", "productId": "wireless-mouse", "price": 10}}, {"event": "ItemAdded", "data": {"cartId": "cart-1", "itemId": "item-2", "productId": "wireless-mouse", "price": 10}}]},
+            {"type": "command", "when": {"cartId": "cart-1", "itemId": "item-1"}, "produces": [{"event": "ItemRemoved", "data": {"cartId": "cart-1", "itemId": "item-1"}}]}
           ]
         },
         {
-          "name": "Reject empty cart submission",
+          "name": "Only what is in the cart",
           "steps": [
-            {
-              "type": "events-only",
-              "events": [
-                {
-                  "event": "CartCreated",
-                  "data": {
-                    "CartId": "cart-1"
-                  }
-                }
-              ]
-            },
-            {
-              "type": "command",
-              "when": {
-                "CartId": "cart-1",
-                "OrderedProducts": []
-              },
-              "fails": "CannotSubmitEmptyCartException: Empty Cart cannot be submitted"
-            }
-          ]
-        },
-        {
-          "name": "Reject double submission",
-          "steps": [
-            {
-              "type": "events-only",
-              "events": [
-                {
-                  "event": "CartCreated",
-                  "data": {
-                    "CartId": "cart-1"
-                  }
-                },
-                {
-                  "event": "ItemAdded",
-                  "data": {
-                    "CartId": "cart-1",
-                    "ItemId": "item-1",
-                    "ProductId": "product-1",
-                    "Price": 29.99
-                  }
-                },
-                {
-                  "event": "CartSubmitted",
-                  "data": {
-                    "CartId": "cart-1",
-                    "TotalPrice": 29.99
-                  }
-                }
-              ]
-            },
-            {
-              "type": "command",
-              "when": {
-                "CartId": "cart-1"
-              },
-              "fails": "CartCannotBeSubmittedTwiceException: Cart cannot be submitted twice"
-            }
-          ]
-        },
-        {
-          "name": "Reject when product out of stock",
-          "steps": [
-            {
-              "type": "events-only",
-              "events": [
-                {
-                  "event": "CartCreated",
-                  "data": {
-                    "CartId": "cart-1"
-                  }
-                },
-                {
-                  "event": "ItemAdded",
-                  "data": {
-                    "CartId": "cart-1",
-                    "ItemId": "item-1",
-                    "ProductId": "product-1",
-                    "Price": 29.99
-                  }
-                }
-              ]
-            },
-            {
-              "type": "command",
-              "when": {
-                "CartId": "cart-1",
-                "_note": "InventoriesSV has no inventory for product-1"
-              },
-              "fails": "NotEnoughInStockException"
-            }
+            {"type": "events-only", "events": [{"event": "CartCreated", "data": {"cartId": "cart-1"}}, {"event": "ItemAdded", "data": {"cartId": "cart-1", "itemId": "item-1", "productId": "wireless-mouse", "price": 10}}]},
+            {"type": "command", "when": {"cartId": "cart-1", "itemId": "item-9"}, "fails": "This item is not in the cart"}
           ]
         }
       ]
     },
     {
-      "name": "OrdersSV",
-      "type": "state",
-      "scenarios": [
-        {
-          "name": "Track submitted orders",
-          "steps": [
-            {
-              "given": {
-                "event": "CartSubmitted",
-                "data": {
-                  "CartId": "cart-1",
-                  "OrderedProducts": [
-                    {
-                      "ProductId": "product-1",
-                      "Price": 29.99
-                    }
-                  ],
-                  "TotalPrice": 29.99
-                }
-              },
-              "then": [
-                {
-                  "CartId": "cart-1",
-                  "TotalPrice": 29.99,
-                  "OrderedProducts": [
-                    {
-                      "ProductId": "product-1",
-                      "Price": 29.99
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "given": {
-                "event": "CartSubmitted",
-                "data": {
-                  "CartId": "cart-2",
-                  "OrderedProducts": [
-                    {
-                      "ProductId": "product-2",
-                      "Price": 49.99
-                    },
-                    {
-                      "ProductId": "product-3",
-                      "Price": 79.99
-                    }
-                  ],
-                  "TotalPrice": 129.98
-                }
-              },
-              "then": [
-                {
-                  "CartId": "cart-1",
-                  "TotalPrice": 29.99,
-                  "OrderedProducts": [
-                    {
-                      "ProductId": "product-1",
-                      "Price": 29.99
-                    }
-                  ]
-                },
-                {
-                  "CartId": "cart-2",
-                  "TotalPrice": 129.98,
-                  "OrderedProducts": [
-                    {
-                      "ProductId": "product-2",
-                      "Price": 49.99
-                    },
-                    {
-                      "ProductId": "product-3",
-                      "Price": 79.99
-                    }
-                  ]
-                }
-              ]
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "name": "SubmittedCartDataSV",
-      "type": "state",
-      "scenarios": [
-        {
-          "name": "Track submitted cart awaiting publication",
-          "steps": [
-            {
-              "given": {
-                "event": "CartSubmitted",
-                "data": {
-                  "CartId": "cart-1",
-                  "TotalPrice": 29.99
-                }
-              },
-              "then": [
-                {
-                  "CartId": "cart-1",
-                  "TotalPrice": 29.99
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "name": "Remove cart after publication",
-          "steps": [
-            {
-              "given": {
-                "event": "CartSubmitted",
-                "data": {
-                  "CartId": "cart-1",
-                  "TotalPrice": 29.99
-                }
-              },
-              "then": [
-                {
-                  "CartId": "cart-1",
-                  "TotalPrice": 29.99
-                }
-              ]
-            },
-            {
-              "given": {
-                "event": "CartPublished",
-                "data": {
-                  "CartId": "cart-1"
-                }
-              },
-              "then": []
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "name": "PublishCartCommand",
       "type": "command",
+      "name": "ClearCart",
       "scenarios": [
         {
-          "name": "Successfully publish submitted cart",
+          "name": "Empties the cart once",
           "steps": [
-            {
-              "type": "events-only",
-              "events": [
-                {
-                  "event": "CartCreated",
-                  "data": {
-                    "CartId": "cart-1"
-                  }
-                },
-                {
-                  "event": "ItemAdded",
-                  "data": {
-                    "CartId": "cart-1",
-                    "ItemId": "item-1",
-                    "ProductId": "product-1",
-                    "Price": 29.99
-                  }
-                },
-                {
-                  "event": "CartSubmitted",
-                  "data": {
-                    "CartId": "cart-1",
-                    "TotalPrice": 29.99
-                  }
-                }
-              ]
-            },
-            {
-              "type": "command",
-              "when": {
-                "CartId": "cart-1",
-                "TotalPrice": 29.99
-              },
-              "produces": [
-                {
-                  "event": "CartPublished",
-                  "data": {
-                    "CartId": "cart-1"
-                  }
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "name": "Handle Kafka publish failure",
-          "steps": [
-            {
-              "type": "events-only",
-              "events": [
-                {
-                  "event": "CartCreated",
-                  "data": {
-                    "CartId": "cart-1"
-                  }
-                },
-                {
-                  "event": "CartSubmitted",
-                  "data": {
-                    "CartId": "cart-1",
-                    "TotalPrice": 29.99
-                  }
-                }
-              ]
-            },
-            {
-              "type": "command",
-              "when": {
-                "CartId": "cart-1",
-                "_note": "Kafka publisher throws exception"
-              },
-              "produces": [
-                {
-                  "event": "CartPublicationFailed",
-                  "data": {
-                    "CommandCartId": "cart-1"
-                  }
-                }
-              ]
-            }
+            {"type": "events-only", "events": [{"event": "CartCreated", "data": {"cartId": "cart-1"}}, {"event": "ItemAdded", "data": {"cartId": "cart-1", "itemId": "item-1", "productId": "wireless-mouse", "price": 10}}, {"event": "ItemAdded", "data": {"cartId": "cart-1", "itemId": "item-2", "productId": "wireless-mouse", "price": 10}}]},
+            {"type": "command", "when": {"cartId": "cart-1"}, "produces": [{"event": "CartCleared", "data": {"cartId": "cart-1"}}]},
+            {"type": "command", "when": {"cartId": "cart-1"}, "produces": []}
           ]
         }
       ]
     },
     {
-      "name": "ChangedPricesSV",
+      "type": "command",
+      "name": "SubmitCart",
+      "scenarios": [
+        {
+          "name": "Orders, and takes it out of the stock",
+          "steps": [
+            {"type": "events-only", "events": [{"event": "InventoryChanged", "data": {"productId": "wireless-mouse", "inventory": 5}}, {"event": "InventoryChanged", "data": {"productId": "usb-c-hub", "inventory": 1}}, {"event": "CartCreated", "data": {"cartId": "cart-1"}}, {"event": "ItemAdded", "data": {"cartId": "cart-1", "itemId": "item-1", "productId": "wireless-mouse", "price": 10}}, {"event": "ItemAdded", "data": {"cartId": "cart-1", "itemId": "item-2", "productId": "wireless-mouse", "price": 10}}, {"event": "ItemAdded", "data": {"cartId": "cart-1", "itemId": "item-3", "productId": "usb-c-hub", "price": 10}}]},
+            {"type": "command", "when": {"cartId": "cart-1", "orderedProducts": [{"productId": "wireless-mouse", "totalPrice": 10}, {"productId": "wireless-mouse", "totalPrice": 10}, {"productId": "usb-c-hub", "totalPrice": 10}]}, "produces": [{"event": "CartSubmitted", "data": {"cartId": "cart-1", "orderedProducts": [{"productId": "wireless-mouse", "totalPrice": 10}, {"productId": "wireless-mouse", "totalPrice": 10}, {"productId": "usb-c-hub", "totalPrice": 10}]}}, {"event": "InventoryChanged", "data": {"productId": "usb-c-hub", "inventory": 0}}, {"event": "InventoryChanged", "data": {"productId": "wireless-mouse", "inventory": 3}}]}
+          ]
+        },
+        {
+          "name": "Not more than there are",
+          "steps": [
+            {"type": "events-only", "events": [{"event": "InventoryChanged", "data": {"productId": "wireless-mouse", "inventory": 1}}, {"event": "CartCreated", "data": {"cartId": "cart-1"}}, {"event": "ItemAdded", "data": {"cartId": "cart-1", "itemId": "item-1", "productId": "wireless-mouse", "price": 10}}, {"event": "ItemAdded", "data": {"cartId": "cart-1", "itemId": "item-2", "productId": "wireless-mouse", "price": 10}}]},
+            {"type": "command", "when": {"cartId": "cart-1", "orderedProducts": [{"productId": "wireless-mouse", "totalPrice": 10}, {"productId": "wireless-mouse", "totalPrice": 10}]}, "fails": "Not enough in stock: wireless-mouse"}
+          ]
+        },
+        {
+          "name": "Nothing in stock at all",
+          "steps": [
+            {"type": "events-only", "events": [{"event": "CartCreated", "data": {"cartId": "cart-1"}}, {"event": "ItemAdded", "data": {"cartId": "cart-1", "itemId": "item-1", "productId": "wireless-mouse", "price": 10}}]},
+            {"type": "command", "when": {"cartId": "cart-1", "orderedProducts": [{"productId": "wireless-mouse", "totalPrice": 10}]}, "fails": "Not enough in stock: wireless-mouse"}
+          ]
+        },
+        {
+          "name": "Not an empty cart",
+          "steps": [
+            {"type": "events-only", "events": [{"event": "CartCreated", "data": {"cartId": "cart-1"}}]},
+            {"type": "command", "when": {"cartId": "cart-1", "orderedProducts": []}, "fails": "The cart is empty"}
+          ]
+        },
+        {
+          "name": "Not twice",
+          "steps": [
+            {"type": "events-only", "events": [{"event": "InventoryChanged", "data": {"productId": "wireless-mouse", "inventory": 5}}, {"event": "CartCreated", "data": {"cartId": "cart-1"}}, {"event": "ItemAdded", "data": {"cartId": "cart-1", "itemId": "item-1", "productId": "wireless-mouse", "price": 10}}]},
+            {"type": "command", "when": {"cartId": "cart-1", "orderedProducts": [{"productId": "wireless-mouse", "totalPrice": 10}]}, "produces": [{"event": "CartSubmitted", "data": {"cartId": "cart-1", "orderedProducts": [{"productId": "wireless-mouse", "totalPrice": 10}]}}, {"event": "InventoryChanged", "data": {"productId": "wireless-mouse", "inventory": 4}}]},
+            {"type": "command", "when": {"cartId": "cart-1", "orderedProducts": [{"productId": "wireless-mouse", "totalPrice": 10}]}, "fails": "This cart has been ordered already"}
+          ]
+        },
+        {
+          "name": "Only what is in the cart now",
+          "steps": [
+            {"type": "events-only", "events": [{"event": "InventoryChanged", "data": {"productId": "wireless-mouse", "inventory": 5}}, {"event": "CartCreated", "data": {"cartId": "cart-1"}}, {"event": "ItemAdded", "data": {"cartId": "cart-1", "itemId": "item-1", "productId": "wireless-mouse", "price": 10}}, {"event": "ItemArchived", "data": {"cartId": "cart-1", "itemId": "item-1"}}, {"event": "ItemAdded", "data": {"cartId": "cart-1", "itemId": "item-2", "productId": "usb-c-hub", "price": 10}}]},
+            {"type": "command", "when": {"cartId": "cart-1", "orderedProducts": [{"productId": "wireless-mouse", "totalPrice": 10}]}, "fails": "The cart has changed. Please look at it again"}
+          ]
+        }
+      ]
+    },
+    {
+      "type": "command",
+      "name": "ArchiveItem",
+      "scenarios": [
+        {
+          "name": "Takes out every item of the product",
+          "steps": [
+            {"type": "events-only", "events": [{"event": "CartCreated", "data": {"cartId": "cart-1"}}, {"event": "ItemAdded", "data": {"cartId": "cart-1", "itemId": "item-1", "productId": "wireless-mouse", "price": 10}}, {"event": "ItemAdded", "data": {"cartId": "cart-1", "itemId": "item-2", "productId": "usb-c-hub", "price": 10}}, {"event": "ItemAdded", "data": {"cartId": "cart-1", "itemId": "item-3", "productId": "wireless-mouse", "price": 10}}]},
+            {"type": "command", "when": {"cartId": "cart-1", "productId": "wireless-mouse"}, "produces": [{"event": "ItemArchived", "data": {"cartId": "cart-1", "itemId": "item-1"}}, {"event": "ItemArchived", "data": {"cartId": "cart-1", "itemId": "item-3"}}]}
+          ]
+        },
+        {
+          "name": "Leaves orders alone",
+          "steps": [
+            {"type": "events-only", "events": [{"event": "CartCreated", "data": {"cartId": "cart-1"}}, {"event": "ItemAdded", "data": {"cartId": "cart-1", "itemId": "item-1", "productId": "wireless-mouse", "price": 10}}, {"event": "CartSubmitted", "data": {"cartId": "cart-1", "orderedProducts": [{"productId": "wireless-mouse", "totalPrice": 10}]}}]},
+            {"type": "command", "when": {"cartId": "cart-1", "productId": "wireless-mouse"}, "produces": []}
+          ]
+        }
+      ]
+    },
+    {
+      "type": "command",
+      "name": "PublishCart",
+      "scenarios": [
+        {
+          "name": "Nothing without an order",
+          "steps": [
+            {"type": "events-only", "events": [{"event": "CartCreated", "data": {"cartId": "cart-1"}}]},
+            {"type": "command", "when": {"cartId": "cart-1"}, "produces": []}
+          ]
+        },
+        {
+          "name": "Tried again until it works",
+          "steps": [
+            {"type": "events-only", "events": [{"event": "CartSubmitted", "data": {"cartId": "cart-1", "orderedProducts": [{"productId": "wireless-mouse", "totalPrice": 10}]}}]},
+            {"type": "command", "when": {"cartId": "cart-1", "problem": "No answer"}, "produces": [{"event": "CartPublicationFailed", "data": {"cartId": "cart-1", "reason": "No answer"}}]},
+            {"type": "command", "when": {"cartId": "cart-1"}, "produces": [{"event": "CartPublished", "data": {"cartId": "cart-1"}}]},
+            {"type": "command", "when": {"cartId": "cart-1"}, "produces": []}
+          ]
+        }
+      ]
+    },
+    {
       "type": "state",
+      "name": "Inventory",
       "scenarios": [
         {
-          "name": "Track latest price change per product",
+          "name": "The last number counts",
           "steps": [
-            {
-              "given": {
-                "event": "PriceChanged",
-                "data": {
-                  "ProductId": "product-1",
-                  "OldPrice": 29.99,
-                  "NewPrice": 24.99
-                }
-              },
-              "then": {
-                "product-1": {
-                  "OldPrice": 29.99,
-                  "NewPrice": 24.99
-                }
-              }
-            },
-            {
-              "given": {
-                "event": "PriceChanged",
-                "data": {
-                  "ProductId": "product-1",
-                  "OldPrice": 24.99,
-                  "NewPrice": 19.99
-                }
-              },
-              "then": {
-                "product-1": {
-                  "OldPrice": 24.99,
-                  "NewPrice": 19.99
-                }
-              }
-            }
+            {"given": {"event": "InventoryChanged", "data": {"productId": "wireless-mouse", "inventory": 50}}, "then": {"wireless-mouse": 50}},
+            {"given": {"event": "InventoryChanged", "data": {"productId": "usb-c-hub", "inventory": 25}}, "then": {"wireless-mouse": 50, "usb-c-hub": 25}},
+            {"given": {"event": "InventoryChanged", "data": {"productId": "wireless-mouse", "inventory": 45}}, "then": {"wireless-mouse": 45, "usb-c-hub": 25}}
           ]
         }
       ]
     },
     {
-      "name": "CartsWithProductsSV",
       "type": "state",
+      "name": "ChangedPrices",
       "scenarios": [
         {
-          "name": "Track products across multiple carts",
+          "name": "The last price counts",
           "steps": [
-            {
-              "given": {
-                "event": "ItemAdded",
-                "data": {
-                  "CartId": "cart-1",
-                  "ItemId": "item-1",
-                  "ProductId": "product-1"
-                }
-              },
-              "then": [
-                {
-                  "CartId": "cart-1",
-                  "ProductId": "product-1"
-                }
-              ]
-            },
-            {
-              "given": {
-                "event": "ItemAdded",
-                "data": {
-                  "CartId": "cart-2",
-                  "ItemId": "item-2",
-                  "ProductId": "product-1"
-                }
-              },
-              "then": [
-                {
-                  "CartId": "cart-1",
-                  "ProductId": "product-1"
-                },
-                {
-                  "CartId": "cart-2",
-                  "ProductId": "product-1"
-                }
-              ]
-            },
-            {
-              "given": {
-                "event": "ItemAdded",
-                "data": {
-                  "CartId": "cart-1",
-                  "ItemId": "item-3",
-                  "ProductId": "product-2"
-                }
-              },
-              "then": [
-                {
-                  "CartId": "cart-1",
-                  "ProductId": "product-1"
-                },
-                {
-                  "CartId": "cart-2",
-                  "ProductId": "product-1"
-                },
-                {
-                  "CartId": "cart-1",
-                  "ProductId": "product-2"
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "name": "Remove product when item archived",
-          "steps": [
-            {
-              "given": {
-                "event": "ItemAdded",
-                "data": {
-                  "CartId": "cart-1",
-                  "ItemId": "item-1",
-                  "ProductId": "product-1"
-                }
-              },
-              "then": [
-                {
-                  "CartId": "cart-1",
-                  "ProductId": "product-1"
-                }
-              ]
-            },
-            {
-              "given": {
-                "event": "ItemArchived",
-                "data": {
-                  "CartId": "cart-1",
-                  "ItemId": "item-1"
-                }
-              },
-              "then": []
-            }
+            {"given": {"event": "PriceChanged", "data": {"productId": "wireless-mouse", "oldPrice": 30, "newPrice": 25}}, "then": {"wireless-mouse": 25}},
+            {"given": {"event": "PriceChanged", "data": {"productId": "wireless-mouse", "oldPrice": 25, "newPrice": 28}}, "then": {"wireless-mouse": 28}}
           ]
         }
       ]
     },
     {
-      "name": "ArchiveItemCommand",
-      "type": "command",
+      "type": "state",
+      "name": "Cart",
       "scenarios": [
         {
-          "name": "Archive item from cart due to price change",
+          "name": "Adds up what is in it",
           "steps": [
-            {
-              "type": "events-only",
-              "events": [
-                {
-                  "event": "CartCreated",
-                  "data": {
-                    "CartId": "cart-1"
-                  }
-                },
-                {
-                  "event": "ItemAdded",
-                  "data": {
-                    "CartId": "cart-1",
-                    "ItemId": "item-1",
-                    "ProductId": "product-1",
-                    "Price": 29.99
-                  }
-                }
-              ]
-            },
-            {
-              "type": "command",
-              "when": {
-                "CartId": "cart-1",
-                "ProductId": "product-1"
-              },
-              "produces": [
-                {
-                  "event": "ItemArchived",
-                  "data": {
-                    "CartId": "cart-1",
-                    "ItemId": "product-1"
-                  }
-                }
-              ]
-            }
+            {"given": {"event": "CartCreated", "data": {"cartId": "cart-1"}}, "then": {"cartId": "cart-1", "items": [], "totalPrice": 0}},
+            {"given": {"event": "ItemAdded", "data": {"cartId": "cart-1", "itemId": "item-1", "productId": "wireless-mouse", "price": 29.99}}, "then": {"cartId": "cart-1", "items": [{"itemId": "item-1", "productId": "wireless-mouse", "price": 29.99}], "totalPrice": 29.99}},
+            {"given": {"event": "ItemAdded", "data": {"cartId": "cart-1", "itemId": "item-2", "productId": "usb-c-hub", "price": 49.99}}, "then": {"cartId": "cart-1", "items": [{"itemId": "item-1", "productId": "wireless-mouse", "price": 29.99}, {"itemId": "item-2", "productId": "usb-c-hub", "price": 49.99}], "totalPrice": 79.98}},
+            {"given": {"event": "ItemRemoved", "data": {"cartId": "cart-1", "itemId": "item-1"}}, "then": {"cartId": "cart-1", "items": [{"itemId": "item-2", "productId": "usb-c-hub", "price": 49.99}], "totalPrice": 49.99}},
+            {"given": {"event": "CartCleared", "data": {"cartId": "cart-1"}}, "then": {"cartId": "cart-1", "items": [], "totalPrice": 0}}
           ]
         }
       ]
     },
     {
-      "name": "RemoveItemCommand",
-      "type": "command",
+      "type": "state",
+      "name": "CartsWithProducts",
       "scenarios": [
         {
-          "name": "Successfully remove item from cart",
+          "name": "Only open carts",
           "steps": [
-            {
-              "type": "events-only",
-              "events": [
-                {
-                  "event": "CartCreated",
-                  "data": {
-                    "CartId": "cart-1"
-                  }
-                },
-                {
-                  "event": "ItemAdded",
-                  "data": {
-                    "CartId": "cart-1",
-                    "ItemId": "item-1",
-                    "ProductId": "product-1",
-                    "Price": 29.99
-                  }
-                }
-              ]
-            },
-            {
-              "type": "command",
-              "when": {
-                "ItemId": "item-1",
-                "CartId": "cart-1"
-              },
-              "produces": [
-                {
-                  "event": "ItemRemoved",
-                  "data": {
-                    "ItemId": "item-1",
-                    "CartId": "cart-1"
-                  }
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "name": "Reject removal of non-existent item",
-          "steps": [
-            {
-              "type": "events-only",
-              "events": [
-                {
-                  "event": "CartCreated",
-                  "data": {
-                    "CartId": "cart-1"
-                  }
-                }
-              ]
-            },
-            {
-              "type": "command",
-              "when": {
-                "ItemId": "non-existent-item",
-                "CartId": "cart-1"
-              },
-              "fails": "ItemCanNotBeRemovedException: Item can not be removed, since it is not part of the list"
-            }
+            {"given": {"event": "ItemAdded", "data": {"cartId": "cart-1", "itemId": "item-1", "productId": "wireless-mouse", "price": 10}}, "then": [{"cartId": "cart-1", "itemId": "item-1", "productId": "wireless-mouse", "price": 10}]},
+            {"given": {"event": "ItemAdded", "data": {"cartId": "cart-2", "itemId": "item-2", "productId": "usb-c-hub", "price": 10}}, "then": [{"cartId": "cart-1", "itemId": "item-1", "productId": "wireless-mouse", "price": 10}, {"cartId": "cart-2", "itemId": "item-2", "productId": "usb-c-hub", "price": 10}]},
+            {"given": {"event": "CartSubmitted", "data": {"cartId": "cart-1", "orderedProducts": [{"productId": "wireless-mouse", "totalPrice": 10}]}}, "then": [{"cartId": "cart-2", "itemId": "item-2", "productId": "usb-c-hub", "price": 10}]}
           ]
         }
       ]
     },
     {
-      "name": "CartClearedCommand",
-      "type": "command",
+      "type": "state",
+      "name": "CartsToPublish",
       "scenarios": [
         {
-          "name": "Clear all items from cart",
+          "name": "What fails stays on the list",
           "steps": [
-            {
-              "type": "events-only",
-              "events": [
-                {
-                  "event": "CartCreated",
-                  "data": {
-                    "CartId": "cart-1"
-                  }
-                },
-                {
-                  "event": "ItemAdded",
-                  "data": {
-                    "CartId": "cart-1",
-                    "ItemId": "item-1",
-                    "ProductId": "product-1",
-                    "Price": 29.99
-                  }
-                },
-                {
-                  "event": "ItemAdded",
-                  "data": {
-                    "CartId": "cart-1",
-                    "ItemId": "item-2",
-                    "ProductId": "product-2",
-                    "Price": 49.99
-                  }
-                }
-              ]
-            },
-            {
-              "type": "command",
-              "when": {
-                "CartId": "cart-1"
-              },
-              "produces": [
-                {
-                  "event": "CartCleared",
-                  "data": {
-                    "CartId": "cart-1"
-                  }
-                }
-              ]
-            }
+            {"given": {"event": "CartSubmitted", "data": {"cartId": "cart-1", "orderedProducts": [{"productId": "wireless-mouse", "totalPrice": 10}]}}, "then": ["cart-1"]},
+            {"given": {"event": "CartPublicationFailed", "data": {"cartId": "cart-1", "reason": "No answer"}}, "then": ["cart-1"]},
+            {"given": {"event": "CartPublished", "data": {"cartId": "cart-1"}}, "then": []}
+          ]
+        }
+      ]
+    },
+    {
+      "type": "state",
+      "name": "Orders",
+      "scenarios": [
+        {
+          "name": "Every order with its total",
+          "steps": [
+            {"given": {"event": "CartSubmitted", "data": {"cartId": "cart-1", "orderedProducts": [{"productId": "wireless-mouse", "totalPrice": 10}, {"productId": "usb-c-hub", "totalPrice": 10}]}}, "then": [{"cartId": "cart-1", "orderedProducts": [{"productId": "wireless-mouse", "totalPrice": 10}, {"productId": "usb-c-hub", "totalPrice": 10}], "totalPrice": 20}]}
           ]
         }
       ]
