@@ -783,11 +783,11 @@ h1 {
   background: #f8f8f8;
   border-radius: 8px;
   padding: 12px 16px;
-  border-left: 4px solid #27ae60;
+  background: #f1f8f3;
 }
 
 .cart-view-card.submitted {
-  border-left-color: #999;
+  background: #f7f7f7;
   opacity: 0.7;
 }
 

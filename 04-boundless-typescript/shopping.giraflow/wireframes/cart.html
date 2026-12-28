@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=390">
+  <script type="module" src="/lib/wired-elements.js"></script>
+  <style>
+    body { margin: 0; padding: 1.25em; font: 1.125rem/1.45 system-ui, sans-serif; color: #2b2b2b; }
+    h1 { font-size: 1.5em; margin: 0 0 .8em; }
+    p { margin: 0 0 .8em; }
+    .small { color: #777; font-size: .9em; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 1em; margin-bottom: .9em; }
+    .total { font-size: 1.3em; font-weight: 700; }
+    wired-card { display: block; padding: 1.2em; margin-bottom: 1em; }
+    wired-button { font: inherit; font-weight: 600; color: #7a4a21; background: #f5ece3; }
+    wired-button.quiet { color: #555; background: none; }
+  </style>
+</head>
+<body>
+  <h1>Your cart</h1>
+  <wired-card>
+    <div class="row" data-each="items">
+      <span><b data-show="description"></b><br><span class="small">$<span data-show="price"></span></span></span>
+      <wired-button class="quiet" data-command="RemoveItem">Remove</wired-button>
+    </div>
+    <div class="row total"><span>Total</span><span>$<span data-show="totalPrice"></span></span></div>
+  </wired-card>
+  <div class="row">
+    <wired-button class="quiet" data-command="ClearCart">Empty the cart</wired-button>
+    <wired-button data-command="SubmitCart">Order</wired-button>
+  </div>
+</body>
+</html>

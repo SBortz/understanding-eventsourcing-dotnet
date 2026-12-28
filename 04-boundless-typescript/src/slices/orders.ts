@@ -1,31 +1,20 @@
-import type { ShoppingEvent } from '../domain/events.js';
-import { readEventsByType } from '../store/helpers.js';
+import type { OrderedProduct, View } from '../events.js';
 
 export interface Order {
   cartId: string;
-  orderedProducts: Array<{ productId: string; totalPrice: number }>;
+  orderedProducts: OrderedProduct[];
   totalPrice: number;
 }
 
-export function projectOrders(events: ShoppingEvent[]): Order[] {
-  const orders: Order[] = [];
-
-  for (const event of events) {
-    if (event.type === 'CartSubmitted') {
-      const d = event.data;
-      const total = d.orderedProducts.reduce((sum, p) => sum + p.totalPrice, 0);
-      orders.push({
-        cartId: d.cartId,
-        orderedProducts: d.orderedProducts,
-        totalPrice: total,
-      });
-    }
-  }
-
-  return orders;
-}
-
-export async function getOrders(): Promise<Order[]> {
-  const events = await readEventsByType('CartSubmitted');
-  return projectOrders(events);
-}
+/** For the owner of the shop */
+export const orders: View<Order[]> = {
+  name: 'orders',
+  query: q => q.matchType('CartSubmitted'),
+  init: () => [],
+  evolve: (list, { type, data }) => {
+    if (type !== 'CartSubmitted') return list;
+    const { cartId, orderedProducts } = data;
+    const cents = orderedProducts.reduce((sum, p) => sum + Math.round(p.totalPrice * 100), 0);
+    return [...list, { cartId, orderedProducts, totalPrice: cents / 100 }];
+  },
+};

@@ -1,4 +1,4 @@
-# 🧑‍💻 Understanding Event Sourcing with .NET
+# 🧑‍💻 Understanding Event Sourcing with .NET (and TypeScript)
 
 An exploration of different approaches to implementing the Event Model from Martin Dilger's book *Understanding Event Sourcing* using .NET.
 
@@ -25,13 +25,13 @@ This repository serves as a comparative study, showcasing multiple approaches to
 
 ## 🛠️ Implementations
 
-Here are the approaches included in this repository:
+Here are the approaches included in this repository, each in its own folder:
 
-1. **Event Sourcing with Aggregate**: \
+1. **[Event Sourcing with Aggregate](01-aggregate-approach)**: \
    Using an aggregate to build state and execute commands on top of that. The command handler implementations share a common structure, primarily revolving around the application of events to reconstruct state and executing commands by calling the aggregate.&#x20;
-2. **Decider Model**: In this approach, Command Handlers are abstracted away to simplify the system design. The core difference lies in replacing the aggregate with a decider model. A decider focuses solely on deciding which events to emit based on a given command and the current state, separating decision-making logic from state mutation. This approach enhances testability by isolating responsibilities and making the system easier to extend or refactor.
-
-Each approach is implemented in a separate branch for easy exploration.
+2. **[Command Handlers without the Event Store](02-command-handler-without-es)**: The command handlers do not know the event store. They get the events, use the aggregate, and return the new ones. Loading and storing happens in one place for all of them.
+3. **[Decider Model](03-decider-model)**: In this approach, Command Handlers are abstracted away to simplify the system design. The core difference lies in replacing the aggregate with a decider model. A decider focuses solely on deciding which events to emit based on a given command and the current state, separating decision-making logic from state mutation. This approach enhances testability by isolating responsibilities and making the system easier to extend or refactor.
+4. **[TypeScript with BoundlessDB](04-boundless-typescript)**: The same shopping cart with [BoundlessDB](https://boundlessdb.dev), an event store without streams, and its event model made with [Giraflow](https://giraflow.dev). It runs on a Node server, as serverless functions with Vercel and Supabase, or only in the browser. **[Try it](https://understanding-eventsourcing-dotnet.vercel.app)**
 
 ---
 
@@ -41,9 +41,9 @@ Each approach is implemented in a separate branch for easy exploration.
    ```bash
    git clone https://github.com/SBortz/understanding-eventsourcing-dotnet.git
    ```
-2. Switch to a specific branch:
+2. Go to one of the folders, for example:
    ```bash
-   git checkout <branch-name>
+   cd 03-decider-model/Shopping.Cart
    ```
 3. Build and run the example:
    ```bash

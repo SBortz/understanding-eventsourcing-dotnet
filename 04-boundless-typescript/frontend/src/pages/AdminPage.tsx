@@ -1,7 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { PRODUCTS } from '../products';
-import { simulateInventoryChange, simulatePriceChange, fetchOrders } from '../api';
-import type { Order } from '../types';
+import { fetchOrders, fetchPrices, report, type Order } from '../api';
 
 export default function AdminPage() {
   // Inventory form
@@ -12,6 +11,18 @@ export default function AdminPage() {
   const [priceProductId, setPriceProductId] = useState(PRODUCTS[0].productId);
   const [oldPrice, setOldPrice] = useState(PRODUCTS[0].price);
   const [newPrice, setNewPrice] = useState(PRODUCTS[0].price);
+
+  // Prices that are not those of the catalog any more
+  const [prices, setPrices] = useState<Record<string, number>>({});
+  useEffect(() => {
+    fetchPrices().then((changed) => {
+      setPrices(changed);
+      const price = changed[PRODUCTS[0].productId];
+      if (price === undefined) return;
+      setOldPrice(price);
+      setNewPrice(price);
+    }, () => {});
+  }, []);
 
   // Orders
   const [orders, setOrders] = useState<Order[]>([]);
@@ -46,7 +57,7 @@ export default function AdminPage() {
   const handleInventorySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await simulateInventoryChange({
+      await report('InventoryChanged', {
         productId: invProductId,
         inventory: invCount,
       });
@@ -62,11 +73,13 @@ export default function AdminPage() {
   const handlePriceSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await simulatePriceChange({
+      await report('PriceChanged', {
         productId: priceProductId,
         oldPrice,
         newPrice,
       });
+      setOldPrice(newPrice);
+      setPrices((before) => ({ ...before, [priceProductId]: newPrice }));
       showToast(
         `Price for ${priceProductId} changed: $${oldPrice} → $${newPrice}`,
         'success',
@@ -80,8 +93,9 @@ export default function AdminPage() {
     setPriceProductId(productId);
     const product = PRODUCTS.find((p) => p.productId === productId);
     if (product) {
-      setOldPrice(product.price);
-      setNewPrice(product.price);
+      const price = prices[productId] ?? product.price;
+      setOldPrice(price);
+      setNewPrice(price);
     }
   };
 

@@ -1,42 +1,16 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-
-const BASE = '/api';
-
-interface CartView {
-  cartId: string;
-  totalPrice: number;
-  isSubmitted: boolean;
-  lastPosition: number;
-  items: Array<{
-    itemId: string;
-    productId: string;
-    description?: string;
-    image?: string;
-    price: number;
-  }>;
-}
-
-interface StateView {
-  inventories: Record<string, number>;
-  orders: Array<{ cartId: string; totalPrice: number; orderedProducts: Array<{ productId: string; totalPrice: number }> }>;
-  prices: Record<string, number>;
-  carts: Record<string, CartView>;
-  totalCarts: number;
-  totalOrders: number;
-  totalEvents: number;
-}
+import { fetchOverview, type Overview } from '../api';
 
 export default function StateViewsPage() {
-  const [state, setState] = useState<StateView | null>(null);
+  const [state, setState] = useState<Overview | null>(null);
   const [loading, setLoading] = useState(true);
   const [cartFilter, setCartFilter] = useState<'all' | 'active'>('active');
 
   const refresh = useCallback(async (initial = false) => {
     if (initial) setLoading(true);
     try {
-      const res = await fetch(`${BASE}/debug-state`);
-      setState(await res.json());
+      setState(await fetchOverview());
     } catch {
       // ignore
     } finally {
@@ -46,7 +20,7 @@ export default function StateViewsPage() {
 
   useEffect(() => {
     refresh(true);
-    const interval = setInterval(() => refresh(), 1000);
+    const interval = setInterval(() => refresh(), 2000);
     return () => clearInterval(interval);
   }, [refresh]);
 
@@ -58,7 +32,7 @@ export default function StateViewsPage() {
     <div className="page" style={{ maxWidth: 1100 }}>
       <h1>📊 State Views</h1>
       <p className="subtitle">
-        Live projections from <strong>{state.totalEvents}</strong> events
+        All of them made from <strong>{state.totalEvents}</strong> events
       </p>
 
       <div className="explorer-tabs">
@@ -69,10 +43,10 @@ export default function StateViewsPage() {
       </div>
 
       <div className="state-grid">
-        {/* CartItemsStateView per cart */}
+        {/* Cart per cart */}
         <div className="state-card wide">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <h3 style={{ margin: 0 }}>🛒 CartItemsStateView ({Object.keys(state.carts).length}{state.totalCarts > Object.keys(state.carts).length ? ` of ${state.totalCarts}` : ''} carts)</h3>
+            <h3 style={{ margin: 0 }}>🛒 Cart ({state.carts.length}{state.totalCarts > state.carts.length ? ` of ${state.totalCarts}` : ''} in total)</h3>
             <div className="cart-filter-toggle">
               <button
                 className={`cart-filter-btn ${cartFilter === 'all' ? 'active' : ''}`}
@@ -84,14 +58,13 @@ export default function StateViewsPage() {
               >Active</button>
             </div>
           </div>
-          {Object.keys(state.carts).length === 0 ? (
+          {state.carts.length === 0 ? (
             <p className="state-empty">No carts yet</p>
           ) : (
             <div className="cart-views">
-              {Object.entries(state.carts)
-                .filter(([, cart]) => cartFilter === 'all' || !cart.isSubmitted)
-                .sort(([, a], [, b]) => b.lastPosition - a.lastPosition)
-                .map(([cartId, cart]) => (
+              {state.carts
+                .filter((cart) => cartFilter === 'all' || !cart.isSubmitted)
+                .map(({ cartId, ...cart }) => (
                 <div className={`cart-view-card ${cart.isSubmitted ? 'submitted' : ''}`} key={cartId}>
                   <div className="cart-view-header">
                     <Link to={`/cart/${cartId}`} className="cart-view-id cart-view-link">{cartId.substring(0, 12)}…</Link>
@@ -119,12 +92,12 @@ export default function StateViewsPage() {
 
         {/* Inventories */}
         <div className="state-card">
-          <h3>📦 InventoriesSV</h3>
-          {Object.keys(state.inventories).length === 0 ? (
+          <h3>📦 Inventory</h3>
+          {Object.keys(state.inventory).length === 0 ? (
             <p className="state-empty">No inventory data</p>
           ) : (
             <div className="state-table">
-              {Object.entries(state.inventories).map(([productId, count]) => (
+              {Object.entries(state.inventory).map(([productId, count]) => (
                 <div className="state-row" key={productId}>
                   <span className="state-key">{productId}</span>
                   <span className={`state-value ${count <= 0 ? 'danger' : count <= 5 ? 'warn' : ''}`}>
@@ -138,7 +111,7 @@ export default function StateViewsPage() {
 
         {/* Prices */}
         <div className="state-card">
-          <h3>💰 ChangedPricesSV</h3>
+          <h3>💰 ChangedPrices</h3>
           {Object.keys(state.prices).length === 0 ? (
             <p className="state-empty">No price changes</p>
           ) : (
@@ -155,7 +128,7 @@ export default function StateViewsPage() {
 
         {/* Orders */}
         <div className="state-card wide">
-          <h3>📋 OrdersSV ({state.orders.length}{state.totalOrders > state.orders.length ? ` of ${state.totalOrders}` : ''})</h3>
+          <h3>📋 Orders ({state.orders.length}{state.totalOrders > state.orders.length ? ` of ${state.totalOrders}` : ''})</h3>
           {state.orders.length === 0 ? (
             <p className="state-empty">No orders yet</p>
           ) : (

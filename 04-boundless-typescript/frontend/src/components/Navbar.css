@@ -93,3 +93,12 @@
   background: #f0f0f0;
   color: #555;
 }
+
+.local-notice {
+  margin: 0;
+  padding: 8px 16px;
+  background: #e8f5e9;
+  color: #1b5e20;
+  font-size: 14px;
+  text-align: center;
+}

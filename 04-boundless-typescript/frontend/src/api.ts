@@ -1,123 +1,64 @@
-const BASE = import.meta.env.DEV ? '/api' : '/api';
+/**
+ * The pages talk to the shop through this. Usually it is on a server. If there is none, the whole shop runs here in the
+ * browser, with the same commands and views.
+ */
 
-export async function fetchInventories(): Promise<Record<string, number>> {
-  const res = await fetch(`${BASE}/inventories`);
-  if (!res.ok) throw new Error('Failed to fetch inventories');
-  return res.json();
-}
+import type { Shop } from '../../src/shop'
+import type { Order } from '../../src/slices/orders'
+import type { Cart } from '../../src/slices/cart'
 
-export async function fetchCartItems(cartId: string) {
-  const res = await fetch(`${BASE}/${cartId}/cartitems`);
-  if (!res.ok) throw new Error('Failed to fetch cart items');
-  return res.json();
-}
+export type Api = Pick<Shop, 'execute' | 'report' | 'inventory' | 'prices' | 'orders' | 'cart' | 'log' | 'overview'>
+export type LoggedEvent = Awaited<ReturnType<Shop['log']>>[number]
+export type Overview = Awaited<ReturnType<Shop['overview']>>
+export type { Cart, Order }
 
-export async function addItem(body: {
-  cartId: string;
-  itemId: string;
-  productId: string;
-  description?: string;
-  image?: string;
-  price: number;
-}) {
-  const res = await fetch(`${BASE}/additem`, {
+async function request<T>(address: string, data?: unknown): Promise<T> {
+  const response = await fetch(`/api/${address}`, data === undefined ? undefined : {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  const data = await res.json();
-  if (!res.ok || !data.success) throw new Error(data.error || 'Failed to add item');
-  return data;
+    body: JSON.stringify(data),
+  })
+  const body = await response.json()
+  if (!response.ok) throw new Error(body.error)
+  return body
 }
 
-export async function removeItem(body: { cartId: string; itemId: string }) {
-  const res = await fetch(`${BASE}/removeitem`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || 'Failed to remove item');
-  return data;
+const server: Api = {
+  execute: async (name, data) => (await request<{ events: never }>(`commands/${name}`, data)).events,
+  report: (type, data) => request(`events/${type}`, data),
+  inventory: () => request('views/Inventory'),
+  prices: () => request('views/ChangedPrices'),
+  orders: () => request('views/Orders'),
+  cart: cartId => request(`views/Cart?cartId=${encodeURIComponent(cartId)}`),
+  log: () => request('views/Log'),
+  overview: () => request('views/Overview'),
 }
 
-export async function clearCart(cartId: string) {
-  const res = await fetch(`${BASE}/clearcart`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ cartId }),
-  });
-  const data = await res.json();
-  if (!res.ok || !data.success) throw new Error(data.error || 'Failed to clear cart');
-  return data;
+const PATIENCE_MS = 10_000
+
+async function isThere(): Promise<boolean> {
+  try {
+    const response = await fetch('/api/views/Inventory', { signal: AbortSignal.timeout(PATIENCE_MS) })
+    // Where there are only files, the answer may be a page
+    return response.ok && !!response.headers.get('content-type')?.includes('json')
+  } catch {
+    return false
+  }
 }
 
-export async function submitCart(body: {
-  cartId: string;
-  orderedProducts: Array<{ productId: string; totalPrice: number }>;
-}) {
-  const res = await fetch(`${BASE}/submit-cart`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  const data = await res.json();
-  if (!res.ok || !data.success) throw new Error(data.error || 'Failed to submit cart');
-  return data;
-}
+export const shop: Promise<{ api: Api; isLocal: boolean }> = (async () => {
+  if (!import.meta.env.VITE_LOCAL && (await isThere())) return { api: server, isLocal: false }
+  const { openLocalShop } = await import('./local-shop')
+  return { api: await openLocalShop(), isLocal: true }
+})()
 
-export async function changeItemQuantity(body: {
-  cartId: string;
-  itemId: string;
-  newQuantity: number;
-}) {
-  const res = await fetch(`${BASE}/change-quantity`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  const data = await res.json();
-  if (!res.ok || !data.success) throw new Error(data.error || 'Failed to change quantity');
-  return data;
-}
+const api = async () => (await shop).api
 
-export async function fetchPrices(): Promise<Record<string, number>> {
-  const res = await fetch(`${BASE}/prices`);
-  if (!res.ok) throw new Error('Failed to fetch prices');
-  return res.json();
-}
-
-export async function fetchOrders(): Promise<Array<{
-  cartId: string;
-  orderedProducts: Array<{ productId: string; totalPrice: number }>;
-  totalPrice: number;
-}>> {
-  const res = await fetch(`${BASE}/orders`);
-  if (!res.ok) throw new Error('Failed to fetch orders');
-  return res.json();
-}
-
-export async function simulateInventoryChange(body: {
-  productId: string;
-  inventory: number;
-}) {
-  const res = await fetch(`${BASE}/simulate-inventory`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) throw new Error('Failed to simulate inventory change');
-}
-
-export async function simulatePriceChange(body: {
-  productId: string;
-  oldPrice: number;
-  newPrice: number;
-}) {
-  const res = await fetch(`${BASE}/simulate-price`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) throw new Error('Failed to simulate price change');
-}
+export const execute: Api['execute'] = async (name, data) => (await api()).execute(name, data)
+export const report: Api['report'] = async (type, data) => (await api()).report(type, data)
+export const fetchInventories = async () => (await api()).inventory()
+export const fetchPrices = async () => (await api()).prices()
+export const fetchOrders = async () => (await api()).orders()
+export const fetchCart = async (cartId: string) => (await api()).cart(cartId)
+export const fetchLog = async () => (await api()).log()
+export const fetchOverview = async () => (await api()).overview()
